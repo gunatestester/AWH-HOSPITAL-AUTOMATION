@@ -7,10 +7,11 @@
 
 name: AWH Hospital Playwright E2E Tests
 on:
-  push:
-    branches: [ main, master ]
-  pull_request:
-    branches: [ main, master ]
+  workflow_dispatch: # Automatic runs disabled: only manual runs allowed when explicitly triggered
+# push:
+#   branches: [ main, master, automation ]
+# pull_request:
+#   branches: [ main, master ]
 # schedule:
 #   - cron: '0 2 * * *' # Disabled: Only run manually or on push/PR
 

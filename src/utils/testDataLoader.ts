@@ -66,6 +66,9 @@ export interface ScenarioRecord {
   TestTitle?: string;
   ExpectedResult?: string;
 
+  // Dynamic Excel & JSON Extended Attributes
+  [key: string]: any;
+
   // Convenient Lowercase Aliases
   scenario: string;
   patientType: string;
