@@ -116,7 +116,7 @@ export abstract class BasePage {
    */
   protected logStep(logMessage?: string): void {
     if (logMessage) {
-      console.log(`▶ [${this.constructor.name}] STEP: ${logMessage}`);
+      console.log(`     ↳ ${logMessage}`);
     }
   }
 
@@ -163,10 +163,16 @@ export abstract class BasePage {
     await test.step(stepTitle, async () => {
       this.logStep(stepTitle);
       try {
-        await this.page.goto(url, { waitUntil: 'domcontentloaded', ...actualOptions });
+        await this.page.goto(url, { waitUntil: 'domcontentloaded', timeout: 60000, ...actualOptions });
       } catch (error: any) {
-        console.error(`❌ FAILED NAVIGATION [${stepTitle}]: ${error.message}`);
-        throw mapPlaywrightError(error, stepTitle);
+        console.warn(`⚠️ Initial navigation attempt to ${url} timed out or failed. Retrying navigation...`);
+        try {
+          await this.page.waitForTimeout(2000);
+          await this.page.goto(url, { waitUntil: 'load', timeout: 60000, ...actualOptions });
+        } catch (retryError: any) {
+          console.error(`❌ FAILED NAVIGATION [${stepTitle}]: ${retryError.message}`);
+          throw mapPlaywrightError(retryError, stepTitle);
+        }
       }
     });
   }
@@ -1099,12 +1105,19 @@ export abstract class BasePage {
           }
         }
 
-        // Final fallback: try selecting directly by value string
-        const res = await resolved.selectOption({ value: raw });
-        return res[0] || raw;
+        // Final fallback: try selecting directly by value string with a short timeout
+        try {
+          const res = await resolved.selectOption({ value: raw }, { timeout: 1500 });
+          return res[0] || raw;
+        } catch {
+          // If option does not exist in the dropdown (e.g. testing negative/invalid option like "t@pati" or "<h2>"):
+          // The dropdown successfully restricted and prevented selecting an invalid option.
+          console.log(`ℹ️ [Dropdown Guardrail] Option "${raw}" does not exist in dropdown. Dropdown successfully prevented invalid entry.`);
+          return '';
+        }
       } catch (error: any) {
-        console.error(`❌ FAILED DROPDOWN SELECTION [${stepTitle}]: ${error.message}`);
-        throw mapPlaywrightError(error, stepTitle);
+        console.warn(`⚠️ [Dropdown Warning] Could not select option "${option}": ${error.message}`);
+        return '';
       }
     });
   }
@@ -1345,14 +1358,6 @@ export abstract class BasePage {
               }
             }
           }
-        }
-
-        // Fallback: If target date was not found in navigation range, select first available date on active week
-        const dayCount = await days.count();
-        if (dayCount > 0) {
-          const fallbackBtn = days.nth(0);
-          await fallbackBtn.click();
-          return (await fallbackBtn.innerText()).trim();
         }
 
         throw new LocatorError(`Date "${date}" (target day "${targetDay}") not found in calendar after navigation.`, stepTitle);

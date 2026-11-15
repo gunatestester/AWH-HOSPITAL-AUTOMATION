@@ -53,6 +53,7 @@ export const EnvConfigSchema = z.object({
   baseURL: z.string().url(),
   apiBaseURL: z.string().url().optional(),   // HMS Core API (port 3000)
   orchBaseURL: z.string().url().optional(),  // AWH AI Platform API (port 3001)
+  build: z.string().optional(),
 });
 
 /**
@@ -93,7 +94,7 @@ export type EnvConfig = z.infer<typeof EnvConfigSchema>;
  * console.log(`Running against: ${config.baseURL}`);
  */
 export function getEnvConfig(): EnvConfig {
-  const env = (process.env.ENV || 'uat').toLowerCase();
+  const env = (process.env.ENV || 'qa').toLowerCase();
   const file = path.resolve(__dirname, '..', 'configs', `${env}.json`);
   if (!fs.existsSync(file)) {
     throw new FileNotFoundError(`Environment config not found: ${file} (ENV=${env})`, 'getEnvConfig');

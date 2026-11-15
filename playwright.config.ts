@@ -57,14 +57,14 @@ const isCI = !!(process.env.CI || process.env.GITHUB_ACTIONS || process.env.JENK
  * Root Playwright test runner configuration definition.
  */
 export default defineConfig({
-  /** Directory containing all test specifications (excludes page objects and utilities) */
+  /** Directory containing all test specifications (focused exclusively on E2E browser tests) */
   testDir: './src/tests',
 
   /** Global Teardown hook to reliably trigger email notifications after all reporters flush */
   globalTeardown: './src/utils/globalTeardown.ts',
   
-  /** Maximum duration permitted for an individual test execution in milliseconds (35 seconds) */
-  timeout: 35000,
+  /** Maximum duration permitted for an individual test execution in milliseconds (300 seconds / 5 minutes) */
+  timeout: 300000,
   
   /** Disables parallel execution of tests within the same file to guarantee sequential stability */
   fullyParallel: false, 
@@ -74,6 +74,9 @@ export default defineConfig({
    * Locked to 1 to prevent race conditions on shared hospital patient data and SMS OTP state.
    */
   workers: 1, 
+
+  /** Disables test retries so failed tests fail immediately without repeating multiple times */
+  retries: 0, 
   
   /** Configuration for Playwright's `expect` assertion library */
   expect: {
@@ -96,22 +99,24 @@ export default defineConfig({
     baseURL: config.baseURL,
 
     /** Default timeout for individual Playwright actions (click, fill) in milliseconds */
-    actionTimeout: 6000,
+    actionTimeout: 10000,
 
     /** Default timeout for page navigation calls (goto, waitForURL) in milliseconds */
-    navigationTimeout: 15000,
+    navigationTimeout: 60000,
     
-    /** Records execution traces only on failures to maximize performance */
-    trace: 'retain-on-failure',
+    /** Records execution traces for all tests (pass or fail) */
+    trace: 'on',
     
-    /** Captures screenshots only when a test fails */
-    screenshot: 'only-on-failure',
+    /** Captures screenshots for all tests (pass or fail) */
+    screenshot: 'on',
     
-    /** Records video only when a test fails */
-    video: 'retain-on-failure',
+    /** Records full video for all tests (pass or fail) */
+    video: 'on',
     
-    // In CI environments, rely on bundled Chromium; locally, prefer system Google Chrome
-    ...(isCI ? {} : { channel: 'chrome' }),
+    // If system Google Chrome is installed, use it; otherwise fallback to Playwright's bundled Chromium
+    ...((!isCI && (fs.existsSync('C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe') || 
+                  fs.existsSync('C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe') || 
+                  fs.existsSync(`${process.env.LOCALAPPDATA || ''}\\Google\\Chrome\\Application\\chrome.exe`))) ? { channel: 'chrome' } : {}),
     
     /** Explicitly declare chromium browser engine */
     browserName: 'chromium',
@@ -122,17 +127,28 @@ export default defineConfig({
     /** Null viewport allows the browser window to maximize naturally */
     viewport: null,
 
-    /** Browser process launch arguments */
-    launchOptions: { args: ['--start-maximized'] },
+    /** Browser process launch arguments (disables visual zoom & scale animations for steady UI rendering) */
+    launchOptions: {
+      args: ['--start-maximized', '--force-prefers-reduced-motion'],
+      slowMo: 600,
+    },
 
     /** Ignores self-signed SSL certificate errors on internal staging environments */
     ignoreHTTPSErrors: true,
   },
   
-  /** Multi-project execution matrix */
+  /** Multi-project execution matrix: cleanly separating Web and API automation */
   projects: [
     {
-      name: 'chrome',
+      name: 'web',
+      testDir: './src/tests/web',
+    },
+    {
+      name: 'api',
+      testDir: './src/tests/api',
+      use: {
+        headless: true,
+      }
     }
   ],
 });

@@ -1,0 +1,62 @@
+[
+  {
+    "TestCaseId": "TC-WA-001",
+    "Module": "WhatsApp Portal Integration",
+    "Feature": "Floating Launcher & Brand Icon",
+    "InteractionType": "Visual & DOM Verification",
+    "HelplinePhone": "+1 (617) 644-4787",
+    "TargetUrl": "https://wa.me/16176444787",
+    "TestTitle": "Floating WhatsApp Launcher Presence & Brand Icon Visibility",
+    "ExpectedResult": "Floating WhatsApp launcher button is prominently displayed in fixed bottom-right corner with official brand icon"
+  },
+  {
+    "TestCaseId": "TC-WA-002",
+    "Module": "WhatsApp Portal Integration",
+    "Feature": "Deep-Link Integrity & Target Blank",
+    "InteractionType": "Attribute Verification",
+    "HelplinePhone": "+1 (617) 644-4787",
+    "TargetUrl": "https://wa.me/16176444787",
+    "TestTitle": "Official Helpline Deep-Link & Target Blank Attribute",
+    "ExpectedResult": "Button href contains official hospital helpline 16176444787 and target attribute is _blank to prevent session replacement"
+  },
+  {
+    "TestCaseId": "TC-WA-003",
+    "Module": "WhatsApp Portal Integration",
+    "Feature": "Accessibility & Screen Reader",
+    "InteractionType": "A11y Attribute Inspection",
+    "HelplinePhone": "+1 (617) 644-4787",
+    "TargetUrl": "https://wa.me/16176444787",
+    "TestTitle": "Screen Reader & Accessibility Attributes",
+    "ExpectedResult": "Button provides accessible aria-label or title identifying official WhatsApp chat support"
+  },
+  {
+    "TestCaseId": "TC-WA-004",
+    "Module": "WhatsApp Portal Integration",
+    "Feature": "Popup Tab Navigation Lifecycle",
+    "InteractionType": "Browser Event & Window Spawn",
+    "HelplinePhone": "+1 (617) 644-4787",
+    "TargetUrl": "https://wa.me/16176444787",
+    "TestTitle": "Popup Window Navigation to Official WhatsApp Gateway",
+    "ExpectedResult": "Clicking floating launcher spawns new tab targeting official wa.me / api.whatsapp.com gateway without disrupting hospital portal"
+  },
+  {
+    "TestCaseId": "TC-WA-005",
+    "Module": "WhatsApp Portal Integration",
+    "Feature": "Multi-Viewport Responsive Layout",
+    "InteractionType": "Viewport Adaptation Verification",
+    "HelplinePhone": "+1 (617) 644-4787",
+    "TargetUrl": "https://wa.me/16176444787",
+    "TestTitle": "Responsive Layout Resilience Across Desktop, Tablet & Mobile",
+    "ExpectedResult": "Floating launcher maintains fixed visibility and clickable positioning across Desktop (1920x1080), Tablet (768x1024), and Mobile (375x667)"
+  },
+  {
+    "TestCaseId": "TC-WA-006",
+    "Module": "WhatsApp Portal Integration",
+    "Feature": "Portal State & Form Persistence",
+    "InteractionType": "Cross-Feature Isolation Check",
+    "HelplinePhone": "+1 (617) 644-4787",
+    "TargetUrl": "https://wa.me/16176444787",
+    "TestTitle": "Portal Form State & Language Persistence During WhatsApp Interaction",
+    "ExpectedResult": "Interacting with WhatsApp launcher preserves selected portal language and booking form state without unintended resets or navigation"
+  }
+]

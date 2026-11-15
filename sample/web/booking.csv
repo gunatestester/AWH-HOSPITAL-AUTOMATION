@@ -1,0 +1,67 @@
+Scenario,PatientType,FullName,Email,DOB,Gender,State,City,Pincode,MobileNumber,OTP,Doctor,Month,AppointmentDate,TimeSlot,CarePackage,Category,TestTitle,ExpectedResult
+TC-NP-001,new,Ramesh Kumar,ramesh.kumar@example.com,15-05-1995,Male,Andhra Pradesh,Tirupati,517541,9845110001,123456,Dr.KVNN.Santhosh Murthy,November,13,first,Silver,,,
+TC-NP-002-NAME-NUM,new,12345,ramesh.kumar@example.com,15-05-1995,Male,Andhra Pradesh,Tirupati,517541,9845110002,123456,Dr.KVNN.Santhosh Murthy,November,13,first,Silver,,,
+TC-NP-002-NAME-SYM,new,!@#$%,ramesh.kumar@example.com,15-05-1995,Male,Andhra Pradesh,Tirupati,517541,9845110003,123456,Dr.KVNN.Santhosh Murthy,November,13,first,Silver,,,
+TC-NP-002-NAME-SPACE,new,   ,ramesh.kumar@example.com,15-05-1995,Male,Andhra Pradesh,Tirupati,517541,9845110004,123456,Dr.KVNN.Santhosh Murthy,November,13,first,Silver,,,
+TC-NP-002-NAME-SINGLE,new,a,ramesh.kumar@example.com,15-05-1995,Male,Andhra Pradesh,Tirupati,517541,9845110005,123456,Dr.KVNN.Santhosh Murthy,November,13,first,Silver,,,
+TC-NP-002-NAME,new,12345!@#$,ramesh.kumar@example.com,15-05-1995,Male,Andhra Pradesh,Tirupati,517541,9845110006,123456,Dr.KVNN.Santhosh Murthy,November,13,first,Silver,,,
+TC-NP-002-EMAIL,new,Ramesh Kumar,invalid-email-format,15-05-1995,Male,Andhra Pradesh,Tirupati,517541,9845110007,123456,Dr.KVNN.Santhosh Murthy,November,13,first,Silver,,,
+TC-NP-002-DOB-FUTURE,new,Ramesh Kumar,ramesh.kumar@example.com,30-09-2026,Male,Andhra Pradesh,Tirupati,517541,9845110008,123456,Dr.KVNN.Santhosh Murthy,November,13,first,Silver,,,
+TC-NP-002-CITY,new,Ramesh Kumar,ramesh.kumar@example.com,15-05-1995,Male,Andhra Pradesh,t@pati,517541,9845110009,123456,Dr.KVNN.Santhosh Murthy,November,13,first,Silver,,,
+TC-NP-002-CITY-HTML,new,Ramesh Kumar,ramesh.kumar@example.com,15-05-1995,Male,Andhra Pradesh,<h2>,517541,9845110010,123456,Dr.KVNN.Santhosh Murthy,November,13,first,Silver,,,
+TC-NP-002-PINCODE,new,Ramesh Kumar,ramesh.kumar@example.com,15-05-1995,Male,Andhra Pradesh,Tirupati,1234,9845110011,123456,Dr.KVNN.Santhosh Murthy,November,13,first,Silver,,,
+TC-NP-002-PINCODE-MISMATCH,new,Ramesh Kumar,ramesh.kumar@example.com,15-05-1995,Male,Andhra Pradesh,Tirupati,500001,9845110012,123456,Dr.KVNN.Santhosh Murthy,November,13,first,Silver,,,
+TC-NP-002-PINCODE-NONEXIST,new,Ramesh Kumar,ramesh.kumar@example.com,15-05-1995,Male,Andhra Pradesh,Tirupati,504879,9845110013,123456,Dr.KVNN.Santhosh Murthy,November,13,first,Silver,,,
+TC-NP-002-PHONE,new,Ramesh Kumar,ramesh.kumar@example.com,15-05-1995,Male,Andhra Pradesh,Tirupati,517541,98765,123456,Dr.KVNN.Santhosh Murthy,November,13,first,Silver,,,
+TC-NP-002-PHONE-REPEATED,new,Ramesh Kumar,ramesh.kumar@example.com,15-05-1995,Male,Andhra Pradesh,Tirupati,517541,0000000000,123456,Dr.KVNN.Santhosh Murthy,November,13,first,Silver,,,
+TC-NP-002-PHONE-SEQ,new,Ramesh Kumar,ramesh.kumar@example.com,15-05-1995,Male,Andhra Pradesh,Tirupati,517541,1234567890,123456,Dr.KVNN.Santhosh Murthy,November,13,first,Silver,,,
+TC-NP-003-NAME,new,,ramesh.kumar@example.com,15-05-1995,Male,Andhra Pradesh,Tirupati,517541,9845110014,123456,Dr.KVNN.Santhosh Murthy,November,13,first,Silver,,,
+TC-NP-003-DOB,new,Ramesh Kumar,ramesh.kumar@example.com,,Male,Andhra Pradesh,Tirupati,517541,9845110015,123456,Dr.KVNN.Santhosh Murthy,November,13,first,Silver,,,
+TC-NP-003-GENDER,new,Ramesh Kumar,ramesh.kumar@example.com,15-05-1995,,Andhra Pradesh,Tirupati,517541,9845110016,123456,Dr.KVNN.Santhosh Murthy,November,13,first,Silver,,,
+TC-NP-003-STATE,new,Ramesh Kumar,ramesh.kumar@example.com,15-05-1995,Male,,Tirupati,517541,9845110017,123456,Dr.KVNN.Santhosh Murthy,November,13,first,Silver,,,
+TC-NP-003-CITY,new,Ramesh Kumar,ramesh.kumar@example.com,15-05-1995,Male,Andhra Pradesh,,517541,9845110018,123456,Dr.KVNN.Santhosh Murthy,November,13,first,Silver,,,
+TC-NP-003-PINCODE,new,Ramesh Kumar,ramesh.kumar@example.com,15-05-1995,Male,Andhra Pradesh,Tirupati,,9845110019,123456,Dr.KVNN.Santhosh Murthy,November,13,first,Silver,,,
+TC-NP-003-PHONE,new,Ramesh Kumar,ramesh.kumar@example.com,15-05-1995,Male,Andhra Pradesh,Tirupati,517541,,123456,Dr.KVNN.Santhosh Murthy,November,13,first,Silver,,,
+TC-NP-004,new,Guna Sekhar,puttugunasekhar04@gmail.com,15-05-1995,Male,Andhra Pradesh,Tirupati,517541,9390406658,123456,Dr.KVNN.Santhosh Murthy,November,13,first,Platinum,,,
+SM-001,new,vamsik,guna.sm001@example.com,15-05-1995,Male,Andhra Pradesh,Tirupati,517541,9390406658,123456,Dr.KVNN.Santhosh Murthy,November,13,first,Platinum,,,
+E2E-NP-001,new,Guna Silver,guna.e2e01@example.com,15-05-1995,Male,Andhra Pradesh,Tirupati,517541,9390406658,123456,Dr.KVNN.Santhosh Murthy,November,13,3:30 PM,Silver,,,
+E2E-NP-002,new,Priya Gold,priya.e2e02@example.com,20-05-1990,Female,Telangana,Hyderabad,500001,9390406658,123456,Dr.KVNN.Santhosh Murthy,November,14,first,Gold,,,
+E2E-NP-003,new,Guna Platinum,guna.e2e03@example.com,15-05-1995,Male,Andhra Pradesh,Tirupati,517541,9390406658,123456,Dr.KVNN.Santhosh Murthy,November,16,first,Platinum,,,
+E2E-NP-004,new,Vijay Kumar,vijay.e2e04@example.com,22-07-1993,Male,Andhra Pradesh,Tirupati,517541,9390406658,123456,Dr.KVNN.Santhosh Murthy,November,14,first,Platinum,,,
+EP-001,existing,Guna Existing,guna.ep01@example.com,15-05-1995,Male,Andhra Pradesh,Tirupati,517541,9390406658,123456,Dr.KVNN.Santhosh Murthy,November,13,first,Platinum,,,
+EP-002,existing,Guna Existing,guna.ep02@example.com,15-05-1995,Male,Andhra Pradesh,Tirupati,517541,9390406658,123456,Dr.KVNN.Santhosh Murthy,November,14,first,Platinum,,,
+EP-003,existing,Guna Existing,guna.ep03@example.com,15-05-1995,Male,Andhra Pradesh,Tirupati,517541,9390406658,123456,Dr.KVNN.Santhosh Murthy,November,13,3:30 PM,Silver,,,
+EP-004,existing,Guna Existing,guna.ep04@example.com,15-05-1995,Male,Andhra Pradesh,Tirupati,517541,9390406658,123456,Dr.KVNN.Santhosh Murthy,November,16,first,Gold,,,
+EP-005,existing,Guna Existing,guna.ep05@example.com,15-05-1995,Male,Andhra Pradesh,Tirupati,517541,9390406658,123456,Dr.KVNN.Santhosh Murthy,November,13,first,Platinum,,,
+RES-001,new,Guna Reschedule,guna.res01@example.com,15-05-1995,Male,Andhra Pradesh,Tirupati,517541,9390406658,123456,Dr.KVNN.Santhosh Murthy,November,13,first,Platinum,,,
+CAN-001,new,Guna Cancel,guna.can01@example.com,15-05-1995,Male,Andhra Pradesh,Tirupati,517541,9390406658,123456,Dr.KVNN.Santhosh Murthy,November,14,first,Platinum,,,
+CAN-002,new,Guna Cancel,guna.can02@example.com,15-05-1995,Male,Andhra Pradesh,Tirupati,517541,9390406658,123456,Dr.KVNN.Santhosh Murthy,November,16,first,Platinum,,,
+NP-002,new,Haritha P,haritha.np02@example.com,14-02-1994,Female,Telangana,Hyderabad,500001,9390406658,123456,Dr.KVNN.Santhosh Murthy,November,14,first,Platinum,,,
+WA-001,new,WhatsApp Patient,wa01@example.com,15-05-1995,Male,Andhra Pradesh,Tirupati,517541,9390406658,123456,Dr.KVNN.Santhosh Murthy,November,13,first,Platinum,,,
+CHAT-001,new,Chatbot Patient,chat01@example.com,10-03-1994,Female,Andhra Pradesh,Tirupati,517541,9390406658,123456,Dr.KVNN.Santhosh Murthy,November,13,3:30 PM,Silver,,,
+CHAT-002,new,Chatbot Query,chat02@example.com,01-01-1990,Male,Andhra Pradesh,Tirupati,517541,9390406658,123456,Dr.KVNN.Santhosh Murthy,November,16,first,Platinum,,,
+TC-EP-001,existing,Existing Patient,ep01@example.com,15-05-1995,Male,Andhra Pradesh,Tirupati,517541,,,,November,13,first,Platinum,Boundary Validation,Empty Phone Input Boundary,Send OTP button disabled
+TC-EP-002,existing,Existing Patient,ep02@example.com,15-05-1995,Male,Andhra Pradesh,Tirupati,517541,9,,,November,13,first,Platinum,Boundary Validation,1-Digit Phone Input Boundary,Send OTP button disabled
+TC-EP-003,existing,Existing Patient,ep03@example.com,15-05-1995,Male,Andhra Pradesh,Tirupati,517541,98451,,,November,13,first,Platinum,Boundary Validation,5-Digit Phone Input Boundary,Send OTP button disabled
+TC-EP-004,existing,Existing Patient,ep04@example.com,15-05-1995,Male,Andhra Pradesh,Tirupati,517541,984512345,,,November,13,first,Platinum,Boundary Validation,9-Digit Phone Input Boundary,Send OTP button disabled
+TC-EP-005,existing,Existing Patient,ep05@example.com,15-05-1995,Male,Andhra Pradesh,Tirupati,517541,!@#$%^&*(),,,November,13,first,Platinum,Format Validation,Special Characters Validation,Input sanitized or Send OTP disabled
+TC-EP-006,existing,Existing Patient,ep06@example.com,15-05-1995,Male,Andhra Pradesh,Tirupati,517541,abcdefghij,,,November,13,first,Platinum,Format Validation,Alphabetic Letters Validation,Input sanitized or Send OTP disabled
+TC-EP-007,existing,Existing Patient,ep07@example.com,15-05-1995,Male,Andhra Pradesh,Tirupati,517541,9845abc123,,,November,13,first,Platinum,Format Validation,Mixed Alphanumeric Validation,Non-digits filtered or Send OTP disabled
+TC-EP-008,existing,Existing Patient,ep08@example.com,15-05-1995,Male,Andhra Pradesh,Tirupati,517541,          ,,,November,13,first,Platinum,Format Validation,Whitespace Only Validation,Send OTP button disabled
+TC-EP-009,existing,Existing Patient,ep09@example.com,15-05-1995,Male,Andhra Pradesh,Tirupati,517541,0000000000,,,November,13,first,Platinum,Boundary Validation,All Zeros Validation,Rejected or Send OTP disabled
+TC-EP-010,existing,Existing Patient,ep10@example.com,15-05-1995,Male,Andhra Pradesh,Tirupati,517541,1234567890,,,November,13,first,Platinum,Boundary Validation,Invalid Prefix Validation,Rejected or Send OTP disabled
+TC-EP-011,existing,Existing Patient,ep11@example.com,15-05-1995,Male,Andhra Pradesh,Tirupati,517541,9845110001,,,November,13,first,Platinum,Account Validation,Unregistered Number Validation,Error displayed or modal retained
+TC-EP-012,existing,Existing Patient,ep12@example.com,15-05-1995,Male,Andhra Pradesh,Tirupati,517541,9390406658,,,November,13,first,Platinum,UI State Validation,Dynamic Send OTP Toggle State,10 digits enables Send OTP; clear disables it
+TC-EP-013,existing,Existing Patient,ep13@example.com,15-05-1995,Male,Andhra Pradesh,Tirupati,517541,,,,November,13,first,Platinum,Modal Lifecycle,Dismissal via Close Button,Modal closes, landing page restored
+TC-EP-014,existing,Existing Patient,ep14@example.com,15-05-1995,Male,Andhra Pradesh,Tirupati,517541,,,,November,13,first,Platinum,Modal Lifecycle,Dismissal via Keyboard Escape Key,Modal closes on Escape key
+TC-EP-015,existing,Existing Patient,ep15@example.com,15-05-1995,Male,Andhra Pradesh,Tirupati,517541,,,,November,13,first,Platinum,Modal Lifecycle,Switch Flow to New Patient Intake,Switches cleanly to New Patient form
+TC-EP-016,existing,Guna,guna.ep16@example.com,15-05-1995,Male,Andhra Pradesh,Tirupati,517541,9390406658,REAL_OTP_BUFFER,,November,13,first,Platinum,End-to-End Functional,Existing Patient Master Full Booking Lifecycle,Full booking, dynamic slot, reschedule and cancel confirmed
+TC-CHAT-001,chatbot,Asha AI Assistant,,,,,,,9390406658,,,,,,,Widget Lifecycle,Launcher & Header Branding,FAB opens widget with title Asha and subtitle Care Companion
+TC-CHAT-002,chatbot,Asha AI Assistant,,,,,,,9390406658,,,,,,,Quick Actions,Click Our Doctors Action Button,Bot generates doctor specialties reply inside chat
+TC-CHAT-003,chatbot,Asha AI Assistant,,,,,,,9390406658,,,,,,,Quick Actions,Click About Hospital Action Button,Bot generates hospital overview reply inside chat
+TC-CHAT-004,chatbot,Asha AI Assistant,,,,,,,9390406658,,,,,,,In-Chat Quick Actions,Click Book Appointment In-Chat Prompt,Bot replies with booking guidance inside chat (no website clicks)
+TC-CHAT-005,chatbot,Asha AI Assistant,,,,,,,9390406658,,,,,,,Free-Text Inquiry,Visiting Hours General Inquiry via Enter,Bot generates visiting hours reply inside chat
+TC-CHAT-006,chatbot,Asha AI Assistant,,,,,,,9390406658,,,,,,,Free-Text Inquiry,Cardiology Clinical Inquiry via Send Button,Bot generates cardiology clinical services reply inside chat
+TC-CHAT-007,chatbot,Asha AI Assistant,,,,,,,9390406658,,,,,,,Input Boundary,Empty Input & Whitespace Boundary Validation,Send button disabled / empty message not sent
+TC-CHAT-008,chatbot,Asha AI Assistant,,,,,,,9390406658,,,,,,,Multilingual Support,Language Switch inside Asha Widget,Language toggles across Hindi, Telugu and English inside chat
+TC-CHAT-009,chatbot,Asha AI Assistant,,,,,,,9390406658,,,,,,,Widget Lifecycle,Widget Dismissal via Close Button & Escape Key,Widget closes cleanly upon Close click or Escape

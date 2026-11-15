@@ -1,0 +1,101 @@
+[
+  {
+    "TestCaseId": "TC-CHAT-001",
+    "Module": "Chatbot",
+    "Feature": "Widget Header & Branding",
+    "InteractionType": "Widget Launch",
+    "UserMessage": "",
+    "QuickActionButton": "",
+    "Language": "English",
+    "ExpectedBotResponse": "Namaste / Asha Care Companion greeting",
+    "ExpectedResult": "FAB opens widget with title Asha and subtitle Care Companion"
+  },
+  {
+    "TestCaseId": "TC-CHAT-002",
+    "Module": "Chatbot",
+    "Feature": "Suggested Quick Action",
+    "InteractionType": "Click Bot Prompt",
+    "UserMessage": "",
+    "QuickActionButton": "Our doctors",
+    "Language": "English",
+    "ExpectedBotResponse": "Specialist doctors and departments list",
+    "ExpectedResult": "Bot generates doctor specialties reply inside chat bubble"
+  },
+  {
+    "TestCaseId": "TC-CHAT-003",
+    "Module": "Chatbot",
+    "Feature": "Suggested Quick Action",
+    "InteractionType": "Click Bot Prompt",
+    "UserMessage": "",
+    "QuickActionButton": "About hospital",
+    "Language": "English",
+    "ExpectedBotResponse": "AWH Hospital overview and clinical services summary",
+    "ExpectedResult": "Bot generates hospital overview reply inside chat bubble"
+  },
+  {
+    "TestCaseId": "TC-CHAT-004",
+    "Module": "Chatbot",
+    "Feature": "In-Chat Booking Prompt",
+    "InteractionType": "Click Bot Prompt (In-Widget)",
+    "UserMessage": "",
+    "QuickActionButton": "Book appointment",
+    "Language": "English",
+    "ExpectedBotResponse": "Booking guidance and consultation triage in chat",
+    "ExpectedResult": "Bot replies with booking guidance inside chat (Zero clicks on website)"
+  },
+  {
+    "TestCaseId": "TC-CHAT-005",
+    "Module": "Chatbot",
+    "Feature": "Free-Text General Inquiry",
+    "InteractionType": "Type & Enter",
+    "UserMessage": "What are the visiting hours?",
+    "QuickActionButton": "",
+    "Language": "English",
+    "ExpectedBotResponse": "Visiting hours schedule and caregiver policy",
+    "ExpectedResult": "Bot generates visiting hours reply inside chat"
+  },
+  {
+    "TestCaseId": "TC-CHAT-006",
+    "Module": "Chatbot",
+    "Feature": "Free-Text Clinical Inquiry",
+    "InteractionType": "Type & Send Button",
+    "UserMessage": "Do you have cardiology services?",
+    "QuickActionButton": "",
+    "Language": "English",
+    "ExpectedBotResponse": "Cardiology specialty and diagnostic facilities overview",
+    "ExpectedResult": "Bot generates cardiology clinical reply inside chat"
+  },
+  {
+    "TestCaseId": "TC-CHAT-007",
+    "Module": "Chatbot",
+    "Feature": "Input Boundary Validation",
+    "InteractionType": "Empty & Whitespace Input",
+    "UserMessage": "     ",
+    "QuickActionButton": "",
+    "Language": "English",
+    "ExpectedBotResponse": "Send button disabled / empty message blocked",
+    "ExpectedResult": "Send button disabled; pure whitespace prevented"
+  },
+  {
+    "TestCaseId": "TC-CHAT-008",
+    "Module": "Chatbot",
+    "Feature": "In-Widget Multilingual",
+    "InteractionType": "Language Selector",
+    "UserMessage": "",
+    "QuickActionButton": "",
+    "Language": "Hindi, Telugu, English",
+    "ExpectedBotResponse": "Language toggle across Hindi, Telugu and English",
+    "ExpectedResult": "Widget language updates without refreshing page"
+  },
+  {
+    "TestCaseId": "TC-CHAT-009",
+    "Module": "Chatbot",
+    "Feature": "Widget Dismissal",
+    "InteractionType": "Close Button & Escape",
+    "UserMessage": "",
+    "QuickActionButton": "",
+    "Language": "English",
+    "ExpectedBotResponse": "Drawer collapses cleanly",
+    "ExpectedResult": "Widget closes cleanly on Close button and Escape key"
+  }
+]

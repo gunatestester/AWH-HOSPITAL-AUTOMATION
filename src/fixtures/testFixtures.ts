@@ -59,16 +59,6 @@ export type PageFixtures = {
  * - `config`: Executes before the test runs, writes Allure metadata, and provides `EnvConfig`.
  * - `bookingPage`: Creates a fresh `BookingPage` instance wrapping the test's isolated `page` context.
  * - `apiClient`: Creates a fresh `ApiClient` instance wrapping the test's isolated `request` context.
- *
- * @constant {TestType<PageFixtures, {}>} test
- *
- * @example
- * import { test, expect } from '../../fixtures/testFixtures';
- *
- * test('Verify booking page loads', async ({ bookingPage, config }) => {
- *   await bookingPage.navigateToBooking(config.baseURL);
- *   await bookingPage.verifyBookingPageLoaded();
- * });
  */
 export const test = baseTest.extend<PageFixtures>({
   // Loads environment-specific variables and sets up Allure reporting

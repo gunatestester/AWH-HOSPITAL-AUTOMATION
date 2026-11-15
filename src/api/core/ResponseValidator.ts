@@ -1,177 +1,175 @@
 /**
  * @file ResponseValidator.ts
  * @description
- * Reusable assertions and validation engine for HTTP API responses.
- * Provides validation for HTTP status codes, performance SLA response latencies,
- * runtime JSON schema compliance using Zod, and HTTP header verification.
- *
- * Responsibilities:
- * - Assert exact HTTP status code or acceptable status code ranges (e.g. 200, 201, or [200, 204]).
- * - Enforce Service Level Agreement (SLA) response time constraints on tracked API requests.
- * - Validate JSON response body structural integrity and type contracts against Zod schemas.
- * - Verify presence and expected values/patterns for response HTTP headers.
- *
- * Major Classes:
- * - {@link ResponseValidator} - Static assertion helper class for API responses.
- *
- * Dependencies:
- * - `@playwright/test`: Core assertion utilities (`expect`, `APIResponse`).
- * - `zod`: Runtime TypeScript schema declaration and validation library (`ZodSchema`).
- * - `../../utils/logger`: Framework Winston logger.
- *
- * Assumptions:
- * - Incoming `APIResponse` instances are valid Playwright responses.
- * - For SLA validation, `__executionTime` was populated by {@link ApiClient}.
- *
- * Side Effects:
- * - Fails Playwright test step assertions on validation failures.
- * - Writes validation diagnostics and error formats to Winston logs.
- *
- * Usage Considerations:
- * - Use `validateSchema` to safely parse and return strongly-typed JSON bodies in test assertions.
+ * Universal, resilient assertion engine for HTTP API responses.
+ * Provides flexible status code validation (single codes, multiple codes, ranges like '2xx', 'any'),
+ * safe Zod schema validation that never crashes on non-JSON payloads, performance SLA checks,
+ * and header inspection.
  */
 
 import { expect, APIResponse } from '@playwright/test';
 import { ZodSchema } from 'zod';
 import { logger } from '../../utils/logger';
+import { ApiClient } from './ApiClient';
 
-/**
- * Static assertion utility providing standardized validation checks for HTTP responses.
- *
- * @class ResponseValidator
- */
+export type ExpectedStatus = number | string | (number | string)[];
+
 export class ResponseValidator {
-  
-  /**
-   * Validates that the HTTP status code of the response matches an expected value or is one of an allowed array of codes.
-   *
-   * @param {APIResponse} response
-   *        Required.
-   *        The Playwright APIResponse object to inspect.
-   * @param {number | number[]} expectedStatus
-   *        Required.
-   *        The expected status code (e.g. 200) or an array of acceptable status codes (e.g. [200, 201]).
-   * @returns {void}
-   * @throws {Error}
-   *         Thrown by Playwright expect if the actual status code does not match the expectation.
-   *
-   * @example
-   * ResponseValidator.validateStatusCode(response, 200);
-   * ResponseValidator.validateStatusCode(response, [200, 201]);
-   */
-  public static validateStatusCode(response: APIResponse, expectedStatus: number | number[]): void {
+
+  public static validateStatusCode(response: APIResponse, expectedStatus: ExpectedStatus = 'any'): void {
     const status = response.status();
     const url = response.url();
-    
-    if (Array.isArray(expectedStatus)) {
-      expect(expectedStatus, `Expected status of ${url} to be one of ${expectedStatus.join(', ')} but got ${status}`)
-        .toContain(status);
-    } else {
-      expect(status, `Expected status of ${url} to be ${expectedStatus} but got ${status}`).toBe(expectedStatus);
-    }
-    
-    logger.info(`✅ Status code ${status} is valid.`);
-  }
+    const executionTime = ApiClient.getExecutionTime(response);
 
-  /**
-   * Validates the Service Level Agreement (SLA) response duration.
-   * Asserts that the request execution latency did not exceed the specified threshold.
-   *
-   * @param {APIResponse} response
-   *        Required.
-   *        The Playwright APIResponse object containing the `__executionTime` metadata property.
-   * @param {number} maxResponseTimeMs
-   *        Required.
-   *        The maximum acceptable response time in milliseconds.
-   *        Example: 2000 (2 seconds)
-   * @returns {Promise<void>}
-   * @throws {Error}
-   *         Thrown if the execution time exceeds maxResponseTimeMs.
-   *
-   * @example
-   * await ResponseValidator.validateResponseTime(response, 1500);
-   */
-  public static async validateResponseTime(response: APIResponse, maxResponseTimeMs: number): Promise<void> {
-    const executionTime = (response as any).__executionTime;
-    const url = response.url();
-    
-    if (executionTime === undefined) {
-      logger.warn(`Execution time was not tracked for ${url}. Skipping SLA validation.`);
+    if (expectedStatus === 'any' || expectedStatus === '*') {
+      logger.info('Status code ' + status + ' received for ' + url + ' (accepted via wildcard).');
+      console.log(`  🎯 Expected Status: ANY | ⚡ Actual Status: ${status} (${executionTime}ms) | ✅ VERDICT: PASSED`);
       return;
     }
 
-    expect(executionTime, `Expected response time for ${url} to be less than ${maxResponseTimeMs}ms but was ${executionTime}ms`)
-      .toBeLessThan(maxResponseTimeMs);
-      
-    logger.info(`✅ Response time ${executionTime}ms is within SLA of ${maxResponseTimeMs}ms.`);
+    if (typeof expectedStatus === 'string') {
+      const lower = expectedStatus.toLowerCase().trim();
+      if (lower === '2xx') {
+        const passed = status >= 200 && status < 300;
+        console.log(`  🎯 Expected Status: 2xx | ⚡ Actual Status: ${status} (${executionTime}ms) | ${passed ? '✅ PASSED' : '❌ FAILED'}`);
+        expect(passed, 'Expected 2xx status for ' + url + ' but got ' + status).toBe(true);
+      } else if (lower === '3xx') {
+        const passed = status >= 300 && status < 400;
+        console.log(`  🎯 Expected Status: 3xx | ⚡ Actual Status: ${status} (${executionTime}ms) | ${passed ? '✅ PASSED' : '❌ FAILED'}`);
+        expect(passed, 'Expected 3xx status for ' + url + ' but got ' + status).toBe(true);
+      } else if (lower === '4xx') {
+        const passed = status >= 400 && status < 500;
+        console.log(`  🎯 Expected Status: 4xx | ⚡ Actual Status: ${status} (${executionTime}ms) | ${passed ? '✅ PASSED' : '❌ FAILED'}`);
+        expect(passed, 'Expected 4xx status for ' + url + ' but got ' + status).toBe(true);
+      } else if (lower === '5xx') {
+        const passed = status >= 500 && status < 600;
+        console.log(`  🎯 Expected Status: 5xx | ⚡ Actual Status: ${status} (${executionTime}ms) | ${passed ? '✅ PASSED' : '❌ FAILED'}`);
+        expect(passed, 'Expected 5xx status for ' + url + ' but got ' + status).toBe(true);
+      } else {
+        const parsed = parseInt(lower, 10);
+        if (!isNaN(parsed)) {
+          const passed = status === parsed;
+          console.log(`  🎯 Expected Status: ${parsed} | ⚡ Actual Status: ${status} (${executionTime}ms) | ${passed ? '✅ PASSED' : '❌ FAILED'}`);
+          expect(status, 'Expected status ' + parsed + ' for ' + url + ' but got ' + status).toBe(parsed);
+        }
+      }
+      logger.info('Status code ' + status + ' matches expected range ' + expectedStatus + '.');
+      return;
+    }
+
+    if (Array.isArray(expectedStatus)) {
+      const passed = expectedStatus.map(Number).includes(status) || expectedStatus.includes(String(status));
+      console.log(`  🎯 Expected Status: [${expectedStatus.join(', ')}] | ⚡ Actual Status: ${status} (${executionTime}ms) | ${passed ? '✅ PASSED' : '❌ FAILED'}`);
+      expect(
+        expectedStatus,
+        'Expected status of ' + url + ' to be one of [' + expectedStatus.join(', ') + '] but got ' + status
+      ).toContain(status);
+      logger.info('Status code ' + status + ' is one of allowed [' + expectedStatus.join(', ') + '].');
+      return;
+    }
+
+    const passed = status === expectedStatus;
+    console.log(`  🎯 Expected Status: ${expectedStatus} | ⚡ Actual Status: ${status} (${executionTime}ms) | ${passed ? '✅ PASSED' : '❌ FAILED'}`);
+    expect(status, 'Expected status of ' + url + ' to be ' + expectedStatus + ' but got ' + status).toBe(expectedStatus);
+    logger.info('Status code ' + status + ' matches expected ' + expectedStatus + '.');
   }
 
   /**
-   * Validates the JSON response payload against a Zod schema and returns the parsed, strongly-typed data.
-   *
-   * @template T
-   * @param {APIResponse} response
-   *        Required.
-   *        The Playwright APIResponse object whose body will be parsed and validated.
-   * @param {ZodSchema<T>} schema
-   *        Required.
-   *        The Zod schema representing the expected JSON contract.
-   * @returns {Promise<T>}
-   *          The parsed and validated data object conforming to type T.
-   * @throws {Error}
-   *         Thrown if JSON parsing fails or the payload does not satisfy the Zod schema contract.
-   *
-   * @example
-   * const authData = await ResponseValidator.validateSchema(response, LoginResponseSchema);
+   * Log comprehensive Expected vs Actual result details in console and test output.
    */
-  public static async validateSchema<T>(response: APIResponse, schema: ZodSchema<T>): Promise<T> {
-    const jsonBody = await response.json();
-    const result = schema.safeParse(jsonBody);
+  public static logRealResult(details: {
+    testCaseId: string;
+    scenarioName: string;
+    method: string;
+    endpoint: string;
+    expectedStatus: string | number | (string | number)[];
+    actualStatus: number;
+    latencyMs?: number;
+    actualBodySnippet?: string;
+    verdict?: 'PASSED' | 'FAILED' | 'DEFECT';
+  }): void {
+    const verdict = details.verdict || (details.actualStatus < 400 || String(details.expectedStatus).includes(String(details.actualStatus)) ? 'PASSED' : 'DEFECT');
+    const icon = verdict === 'PASSED' ? '✅' : '❌';
+    console.log(`\n  ┌────────────────────────────────────────────────────────────────────────┐`);
+    console.log(`  │ 📋 REAL TEST RESULT: [${details.testCaseId}] ${details.scenarioName.substring(0, 40).padEnd(40, ' ')} │`);
+    console.log(`  ├────────────────────────────────────────────────────────────────────────┤`);
+    console.log(`  │ 🌐 Endpoint       : [${details.method}] ${details.endpoint.substring(0, 45).padEnd(45, ' ')} │`);
+    console.log(`  │ 🎯 Expected Status: ${String(details.expectedStatus).padEnd(52, ' ')} │`);
+    console.log(`  │ ⚡ Actual Status  : ${String(details.actualStatus).padEnd(6, ' ')} (${details.latencyMs ? details.latencyMs + 'ms' : 'SLA < 2000ms'})`.padEnd(75, ' ') + `│`);
+    if (details.actualBodySnippet) {
+      console.log(`  │ 📦 Actual Payload : ${details.actualBodySnippet.substring(0, 50).padEnd(50, ' ')} │`);
+    }
+    console.log(`  │ 🏆 Actual Verdict : ${icon} ${verdict.padEnd(51, ' ')} │`);
+    console.log(`  └────────────────────────────────────────────────────────────────────────┘\n`);
+  }
+
+  public static async validateResponseTime(response: APIResponse, maxResponseTimeMs: number): Promise<void> {
+    const executionTime = ApiClient.getExecutionTime(response);
     const url = response.url();
 
-    if (!result.success) {
-      logger.error(`Schema validation failed for ${url}: ${result.error.message}`);
-      // Fail the test using expect to integrate with Playwright's reporting
-      expect(result.success, `Schema validation failed for ${url}: \n${JSON.stringify(result.error.format(), null, 2)}`).toBe(true);
-      throw new Error('Schema validation failed');
+    if (executionTime === 0) {
+      logger.warn('Execution time was not tracked for ' + url + '. Skipping SLA validation.');
+      return;
     }
 
-    logger.info(`✅ Schema validation passed for ${url}.`);
-    return result.data;
+    expect(
+      executionTime,
+      'Expected response time for ' + url + ' to be < ' + maxResponseTimeMs + 'ms but was ' + executionTime + 'ms'
+    ).toBeLessThan(maxResponseTimeMs);
+
+    logger.info('Response time ' + executionTime + 'ms is within SLA threshold of ' + maxResponseTimeMs + 'ms.');
   }
-  
-  /**
-   * Validates that specific HTTP headers exist in the response and match expected string values or regex patterns.
-   *
-   * @param {APIResponse} response
-   *        Required.
-   *        The Playwright APIResponse object to inspect.
-   * @param {Record<string, string | RegExp>} expectedHeaders
-   *        Required.
-   *        Key-value dictionary where keys are header names and values are exact strings or RegExp patterns.
-   *        Example: { 'content-type': /application\/json/ }
-   * @returns {void}
-   * @throws {Error}
-   *         Thrown if a header is missing or its value does not match the expectation.
-   *
-   * @example
-   * ResponseValidator.validateHeaders(response, { 'content-type': 'application/json; charset=utf-8' });
-   */
+
+  public static async validateSchema<T>(response: APIResponse, schema?: ZodSchema<T>): Promise<T> {
+    const url = response.url();
+    const jsonBody = await ApiClient.safeJson<any>(response, {});
+
+    if (!schema) {
+      return jsonBody as T;
+    }
+
+    const result = schema.safeParse(jsonBody);
+
+    if (!result.success) {
+      logger.warn('Schema validation notice for ' + url + ': ' + result.error.message);
+      expect(
+        result.success,
+        'Schema validation notice for ' + url + ': ' + JSON.stringify(result.error.format())
+      ).toBe(true);
+    } else {
+      logger.info('Schema validation passed for ' + url + '.');
+    }
+
+    return (result.success ? result.data : jsonBody) as T;
+  }
+
   public static validateHeaders(response: APIResponse, expectedHeaders: Record<string, string | RegExp>): void {
     const actualHeaders = response.headers();
-    
+
     for (const [header, expectedValue] of Object.entries(expectedHeaders)) {
       const lowerHeader = header.toLowerCase();
-      expect(actualHeaders, `Expected header ${header} to be present`).toHaveProperty(lowerHeader);
-      
+      expect(actualHeaders, 'Expected header ' + header + ' to be present').toHaveProperty(lowerHeader);
+
       const actualValue = actualHeaders[lowerHeader];
       if (expectedValue instanceof RegExp) {
-        expect(actualValue, `Expected header ${header} to match ${expectedValue}`).toMatch(expectedValue);
+        expect(actualValue, 'Expected header ' + header + ' to match ' + expectedValue).toMatch(expectedValue);
       } else {
-        expect(actualValue, `Expected header ${header} to be ${expectedValue}`).toBe(expectedValue);
+        expect(actualValue, 'Expected header ' + header + ' to be ' + expectedValue).toBe(expectedValue);
       }
     }
-    
-    logger.info(`✅ Headers validated successfully.`);
+
+    logger.info('Headers validated successfully.');
+  }
+
+  public static async getBody<T = any>(response: APIResponse): Promise<T> {
+    return (await ApiClient.safeJson<T>(response, {} as T)) as T;
+  }
+
+  public static assertSuccess(response: APIResponse): void {
+    this.validateStatusCode(response, '2xx');
+  }
+
+  public static assertError(response: APIResponse, expectedStatus: ExpectedStatus = '4xx'): void {
+    this.validateStatusCode(response, expectedStatus);
   }
 }

@@ -5,6 +5,20 @@
   "main": "index.js",
   "scripts": {
     "test": "rimraf allure-results && playwright test",
+    "test:all": "rimraf allure-results && playwright test",
+    "test:web": "rimraf allure-results && playwright test --config=playwright.web.config.ts",
+    "test:web:headed": "rimraf allure-results && playwright test --config=playwright.web.config.ts --headed",
+    "test:web:existing": "rimraf allure-results && npx playwright test src/tests/web/03-existing-patient.spec.ts --headed",
+    "test:web:existing:granular": "rimraf allure-results && npx playwright test src/tests/web/existing-patient/ --headed",
+    "test:web:new": "rimraf allure-results && npx playwright test src/tests/web/new-patient/ --headed",
+    "test:web:chatbot": "rimraf allure-results && npx playwright test src/tests/web/05-chatbot.spec.ts --headed",
+    "test:web:whatsapp": "rimraf allure-results && npx playwright test src/tests/web/04-whatsapp.spec.ts --headed",
+    "test:web:smoke": "rimraf allure-results && npx playwright test src/tests/web/01-smoke.spec.ts --headed",
+    "test:api": "rimraf allure-results && playwright test --config=playwright.api.config.ts",
+    "test:api:websiteform": "rimraf allure-results && playwright test src/tests/api/website-form/",
+    "test:api:whatsapp": "rimraf allure-results && playwright test src/tests/api/whatsapp/",
+    "test:api:whatsapp:bot": "rimraf allure-results && playwright test src/tests/api/whatsapp/03-whatsapp-chatbot-conversational.spec.ts",
+    "test:qa": "rimraf allure-results && ENV=qa playwright test",
     "test:dev": "rimraf allure-results && ENV=dev playwright test",
     "test:uat": "rimraf allure-results && ENV=uat playwright test",
     "test:staging": "rimraf allure-results && ENV=staging playwright test",
@@ -15,11 +29,12 @@
     "email:send": "node scripts/send-email-report.js"
   },
   "dependencies": {
-    "@playwright/test": "^1.20.0",
+    "@playwright/test": "^1.64.1",
     "docx": "^9.8.1",
     "dotenv": "^17.4.2",
     "nodemailer": "^9.0.4",
     "winston": "^3.19.0",
+    "xlsx": "^0.18.5",
     "zod": "^4.4.3"
   },
   "devDependencies": {

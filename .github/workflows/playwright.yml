@@ -11,8 +11,8 @@ on:
     branches: [ main, master ]
   pull_request:
     branches: [ main, master ]
-  schedule:
-    - cron: '0 2 * * *' # Run every day at 2 AM
+# schedule:
+#   - cron: '0 2 * * *' # Disabled: Only run manually or on push/PR
 
 jobs:
   test:

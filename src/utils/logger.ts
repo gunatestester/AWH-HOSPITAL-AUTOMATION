@@ -55,15 +55,22 @@ const logFormat = printf(({ level, message, timestamp }) => {
  * logger.error('Request failed with status 500', { endpoint: '/api/v1/doctors' });
  */
 export const logger = winston.createLogger({
-  level: 'info',
-  format: combine(
-    timestamp({ format: 'YYYY-MM-DD HH:mm:ss' }),
-    colorize(),
-    logFormat
-  ),
+  level: process.env.LOG_LEVEL || 'info',
   transports: [
-    new winston.transports.Console(),
-    new winston.transports.File({ filename: 'logs/api-health.log' }) // Persists API execution logs.
+    new winston.transports.Console({
+      format: combine(
+        timestamp({ format: 'YYYY-MM-DD HH:mm:ss' }),
+        colorize(),
+        logFormat
+      ),
+    }),
+    new winston.transports.File({
+      filename: 'logs/api-health.log',
+      format: combine(
+        timestamp({ format: 'YYYY-MM-DD HH:mm:ss' }),
+        logFormat
+      ),
+    }),
   ],
 });
 

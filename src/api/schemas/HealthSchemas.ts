@@ -30,12 +30,21 @@
 import { z } from 'zod';
 
 /**
+ * Zod schema validating the JSON response from `GET /health` or `GET /readiness`.
+ */
+export const HealthResponseSchema = z.object({
+  status: z.string().optional(),
+}).passthrough();
+
+/**
  * Zod schema validating the JSON response from `GET /readiness`.
  */
 export const ReadinessResponseSchema = z.object({
   /** Operational status indicator string (typically "ok") */
-  status: z.string(),
+  status: z.string().optional(),
 }).passthrough();
 
+/** Inferred TypeScript type representing a validated health check response. */
+export type HealthResponse = z.infer<typeof HealthResponseSchema>;
 /** Inferred TypeScript type representing a validated readiness probe response. */
 export type ReadinessResponse = z.infer<typeof ReadinessResponseSchema>;

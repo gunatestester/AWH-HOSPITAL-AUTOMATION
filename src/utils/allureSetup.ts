@@ -68,8 +68,12 @@ export function setupAllureEnvironment(): void {
 
   const config = getEnvConfig();
   const envName = (process.env.ENV || 'uat').toUpperCase();
+  const buildName = process.env.BUILD_NAME || (process.env.BUILD_NUMBER ? `Build ${process.env.BUILD_NUMBER}` : 'Build 6');
+  const buildNumber = process.env.BUILD_NUMBER || '6';
 
   const envContent = [
+    `Build_Version=${buildName}`,
+    `Build_Number=${buildNumber}`,
     `Platform=${process.platform}`,
     `Node_Version=${process.version}`,
     `Target_Environment=${envName}`,
@@ -78,6 +82,16 @@ export function setupAllureEnvironment(): void {
   ].join('\n');
 
   fs.writeFileSync(path.join(resultsDir, 'environment.properties'), envContent);
+
+  const executorContent = {
+    name: "AWH Hospital QA Automation Runner",
+    type: "local",
+    buildName: buildName,
+    buildUrl: config.baseURL,
+    buildOrder: parseInt(buildNumber, 10) || 6,
+    reportName: `AWH Hospital Test Report - ${buildName}`
+  };
+  fs.writeFileSync(path.join(resultsDir, 'executor.json'), JSON.stringify(executorContent, null, 2));
 
   const categoriesContent = [
     {

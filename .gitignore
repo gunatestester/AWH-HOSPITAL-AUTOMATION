@@ -24,3 +24,7 @@ Thumbs.db
 
 # Test execution artifacts
 test-results.json
+output/
+scratch/
+test-report-summary.html
+Build*.docx

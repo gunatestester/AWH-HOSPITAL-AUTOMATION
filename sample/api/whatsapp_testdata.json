@@ -1,0 +1,74 @@
+[
+  {
+    "TestCaseId": "TC-WA-BOT-001",
+    "Module": "WhatsApp Chatbot API",
+    "Feature": "Free-Text Inbound Message",
+    "InteractionType": "Patient Types Message",
+    "SenderPhone": "9390406658",
+    "MessageType": "text",
+    "ButtonReplyId": "",
+    "ListReplyId": "",
+    "Payload": "Hello, I want to book an appointment at AWH Hospital.",
+    "ExpectedResult": "Webhook acknowledges 200/204 and initiates conversation"
+  },
+  {
+    "TestCaseId": "TC-WA-BOT-002",
+    "Module": "WhatsApp Chatbot API",
+    "Feature": "Interactive Button Click",
+    "InteractionType": "Clicks What Bot Requests",
+    "SenderPhone": "9390406658",
+    "MessageType": "interactive.button_reply",
+    "ButtonReplyId": "btn_book_visit",
+    "ListReplyId": "",
+    "Payload": "Book Visit button click",
+    "ExpectedResult": "Webhook processes button reply and transitions to booking flow"
+  },
+  {
+    "TestCaseId": "TC-WA-BOT-003",
+    "Module": "WhatsApp Chatbot API",
+    "Feature": "Interactive Menu Selection",
+    "InteractionType": "Clicks What Bot Requests",
+    "SenderPhone": "9390406658",
+    "MessageType": "interactive.list_reply",
+    "ButtonReplyId": "",
+    "ListReplyId": "dept_cardiology",
+    "Payload": "Cardiology (Heart Care) selection",
+    "ExpectedResult": "Webhook processes specialty choice and prompts doctor slot"
+  },
+  {
+    "TestCaseId": "TC-WA-BOT-004",
+    "Module": "WhatsApp Chatbot API",
+    "Feature": "Interactive WhatsApp Flow Screen",
+    "InteractionType": "Submits Bot Request",
+    "SenderPhone": "9390406658",
+    "MessageType": "flow_exchange",
+    "ButtonReplyId": "",
+    "ListReplyId": "",
+    "Payload": "Encrypted patient intake flow data",
+    "ExpectedResult": "Flow exchange endpoint validates structured screen response"
+  },
+  {
+    "TestCaseId": "TC-WA-BOT-005",
+    "Module": "WhatsApp Chatbot API",
+    "Feature": "AI Platform Conversational Brain",
+    "InteractionType": "Direct AI Query",
+    "SenderPhone": "9390406658",
+    "MessageType": "ai_chat",
+    "ButtonReplyId": "",
+    "ListReplyId": "",
+    "Payload": "Visiting hours and cardiology packages query",
+    "ExpectedResult": "AI engine returns structured conversational reply payload"
+  },
+  {
+    "TestCaseId": "TC-WA-BOT-006",
+    "Module": "WhatsApp Chatbot API",
+    "Feature": "Outbound Bot Message & History",
+    "InteractionType": "Bot Dispatches Message",
+    "SenderPhone": "9390406658",
+    "MessageType": "text_outbound",
+    "ButtonReplyId": "",
+    "ListReplyId": "",
+    "Payload": "Appointment confirmation dispatch to 9390406658",
+    "ExpectedResult": "Outbound message status verified and message thread audited"
+  }
+]

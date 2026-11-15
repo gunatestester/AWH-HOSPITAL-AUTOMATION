@@ -1,0 +1,356 @@
+{
+  "testCases": [
+    {
+      "TestCaseId": "TC-WA-001",
+      "ScenarioName": "Verify Meta Webhook GET challenge handshake with valid verifyToken",
+      "Category": "Webhooks",
+      "Endpoint": "/api/v1/webhooks/whatsapp",
+      "HttpMethod": "GET",
+      "TargetPhone": "+919390406658",
+      "PatientName": "Gunasekher",
+      "Location": "Vijayawada, Andhra Pradesh (500001)",
+      "Doctor": "Dr.KVNN.Santhosh Murthy",
+      "Payload": "{\"hub.mode\": \"subscribe\", \"hub.verify_token\": \"awhawh\", \"hub.challenge\": \"meta_challenge_awh_889900\"}",
+      "ExpectedStatus": "200",
+      "Description": "Public Meta Webhook handshake verification with valid token awhawh and challenge echo"
+    },
+    {
+      "TestCaseId": "TC-WA-002",
+      "ScenarioName": "Verify Meta Webhook handshake rejects invalid verifyToken",
+      "Category": "Webhooks",
+      "Endpoint": "/api/v1/webhooks/whatsapp",
+      "HttpMethod": "GET",
+      "TargetPhone": "+919390406658",
+      "PatientName": "Gunasekher",
+      "Location": "Vijayawada, Andhra Pradesh (500001)",
+      "Doctor": "Dr.KVNN.Santhosh Murthy",
+      "Payload": "{\"hub.mode\": \"subscribe\", \"hub.verify_token\": \"unauthorized_token_xyz999\", \"hub.challenge\": \"meta_challenge_awh_889900\"}",
+      "ExpectedStatus": "403",
+      "Description": "Public Meta Webhook security rejection when token does not match configured awhawh"
+    },
+    {
+      "TestCaseId": "TC-WA-003",
+      "ScenarioName": "Simulate inbound customer WhatsApp message from existing patient (9390406658)",
+      "Category": "Webhooks",
+      "Endpoint": "/api/v1/webhooks/whatsapp",
+      "HttpMethod": "POST",
+      "TargetPhone": "+919390406658",
+      "PatientName": "Gunasekher",
+      "Location": "Vijayawada, Andhra Pradesh (500001)",
+      "Doctor": "Dr.KVNN.Santhosh Murthy",
+      "Payload": "{\"from\": \"919390406658\", \"displayPhoneNumber\": \"15550218765\", \"messageText\": \"Hello AWH, I am Gunasekher from Vijayawada. I need to check my consultation status with Dr. Santhosh Murthy.\"}",
+      "ExpectedStatus": "200",
+      "Description": "Simulates Meta webhook POST notification delivering inbound message from patient 9390406658"
+    },
+    {
+      "TestCaseId": "TC-WA-004",
+      "ScenarioName": "List registered WhatsApp Bots and capture active botId",
+      "Category": "Bots",
+      "Endpoint": "/api/v1/whatsapp/bots",
+      "HttpMethod": "GET",
+      "TargetPhone": "+919390406658",
+      "PatientName": "Gunasekher",
+      "Location": "Vijayawada, Andhra Pradesh (500001)",
+      "Doctor": "Dr.KVNN.Santhosh Murthy",
+      "Payload": "{}",
+      "ExpectedStatus": "200",
+      "Description": "Retrieves list of clinic bots and discovers active bot associated with WhatsApp number"
+    },
+    {
+      "TestCaseId": "TC-WA-005",
+      "ScenarioName": "Create new QA WhatsApp bot using Excel payload",
+      "Category": "Bots",
+      "Endpoint": "/api/v1/whatsapp/bots",
+      "HttpMethod": "POST",
+      "TargetPhone": "+919390406658",
+      "PatientName": "Gunasekher",
+      "Location": "Vijayawada, Andhra Pradesh (500001)",
+      "Doctor": "Dr.KVNN.Santhosh Murthy",
+      "Payload": "{\"name\": \"AWH Vijayawada Care Receptionist\", \"phoneNumberId\": \"1418859474633101\", \"systemPrompt\": \"You are AWH Hospital AI assistant helping existing patients in Andhra Pradesh with doctor consultations, scheduling, and health records.\", \"welcomeMessage\": \"Namaste Gunasekher! Welcome to AWH Hospital Vijayawada. How may we assist your healthcare consultation today?\", \"defaultLanguage\": \"en\"}",
+      "ExpectedStatus": "200 / 201",
+      "Description": "Creates dedicated QA bot for patient Gunasekher in Vijayawada with custom welcome message"
+    },
+    {
+      "TestCaseId": "TC-WA-006",
+      "ScenarioName": "Retrieve WhatsApp Bot details by botId",
+      "Category": "Bots",
+      "Endpoint": "/api/v1/whatsapp/bots/:id",
+      "HttpMethod": "GET",
+      "TargetPhone": "+919390406658",
+      "PatientName": "Gunasekher",
+      "Location": "Vijayawada, Andhra Pradesh (500001)",
+      "Doctor": "Dr.KVNN.Santhosh Murthy",
+      "Payload": "{}",
+      "ExpectedStatus": "200",
+      "Description": "Retrieves the newly created QA bot record to assert persistence and configuration integrity"
+    },
+    {
+      "TestCaseId": "TC-WA-007",
+      "ScenarioName": "Update bot welcome message and active status using Excel payload",
+      "Category": "Bots",
+      "Endpoint": "/api/v1/whatsapp/bots/:id",
+      "HttpMethod": "PATCH",
+      "TargetPhone": "+919390406658",
+      "PatientName": "Gunasekher",
+      "Location": "Vijayawada, Andhra Pradesh (500001)",
+      "Doctor": "Dr.KVNN.Santhosh Murthy",
+      "Payload": "{\"name\": \"AWH Vijayawada Care Receptionist (Active)\", \"welcomeMessage\": \"Welcome back to AWH Hospital! Our specialist doctors in Vijayawada are available for appointment booking.\", \"isActive\": true}",
+      "ExpectedStatus": "200",
+      "Description": "Updates bot greeting prompt and toggles active status"
+    },
+    {
+      "TestCaseId": "TC-WA-008",
+      "ScenarioName": "Verify 13 active production templates are preserved and intact",
+      "Category": "Template Config",
+      "Endpoint": "/api/v1/whatsapp/template-config",
+      "HttpMethod": "GET",
+      "TargetPhone": "+919390406658",
+      "PatientName": "Gunasekher",
+      "Location": "Vijayawada, Andhra Pradesh (500001)",
+      "Doctor": "Dr.KVNN.Santhosh Murthy",
+      "Payload": "{}",
+      "ExpectedStatus": "200",
+      "Description": "Asserts all 13 production templates from email remain preserved and untouched"
+    },
+    {
+      "TestCaseId": "TC-WA-009",
+      "ScenarioName": "Assert framework blocks deletion of protected templates",
+      "Category": "Template Config",
+      "Endpoint": "/api/v1/whatsapp/template-config/:id",
+      "HttpMethod": "DELETE",
+      "TargetPhone": "+919390406658",
+      "PatientName": "Gunasekher",
+      "Location": "Vijayawada, Andhra Pradesh (500001)",
+      "Doctor": "Dr.KVNN.Santhosh Murthy",
+      "Payload": "{\"targetTemplate\": \"appointment_confirmation\"}",
+      "ExpectedStatus": "Blocked / 400",
+      "Description": "Safety guardrail asserting deletion of production template appointment_confirmation is rejected"
+    },
+    {
+      "TestCaseId": "TC-WA-010",
+      "ScenarioName": "Sync templates from Meta Graph API using WABA ID",
+      "Category": "Template Config",
+      "Endpoint": "/api/v1/whatsapp/template-config/sync",
+      "HttpMethod": "POST",
+      "TargetPhone": "+919390406658",
+      "PatientName": "Gunasekher",
+      "Location": "Vijayawada, Andhra Pradesh (500001)",
+      "Doctor": "Dr.KVNN.Santhosh Murthy",
+      "Payload": "{\"wabaId\": \"1108368721750601\"}",
+      "ExpectedStatus": "200",
+      "Description": "Synchronizes template definitions from Meta Cloud API using WABA ID 1108368721750601"
+    },
+    {
+      "TestCaseId": "TC-WA-011",
+      "ScenarioName": "Create isolated QA test template config from Excel",
+      "Category": "Template Config",
+      "Endpoint": "/api/v1/whatsapp/template-config",
+      "HttpMethod": "POST",
+      "TargetPhone": "+919390406658",
+      "PatientName": "Gunasekher",
+      "Location": "Vijayawada, Andhra Pradesh (500001)",
+      "Doctor": "Dr.KVNN.Santhosh Murthy",
+      "Payload": "{\"eventType\": \"patient_consultation_reminder\", \"language\": \"en\", \"templateName\": \"awh_patient_consultation_notice_v1\", \"category\": \"UTILITY\", \"bodyText\": \"Dear {{1}}, your medical consultation with {{2}} at AWH Hospital Vijayawada is scheduled for {{3}}. Please carry your previous prescription.\", \"headerText\": \"AWH Hospital Appointment\", \"footerText\": \"AWH Healthcare Network - Andhra Pradesh\", \"sampleValues\": [\"Gunasekher\", \"Dr.KVNN.Santhosh Murthy\", \"2026-10-25 10:30 AM\"]}",
+      "ExpectedStatus": "200 / 201",
+      "Description": "Creates unique non-overlapping template awh_patient_consultation_notice_v1"
+    },
+    {
+      "TestCaseId": "TC-WA-012",
+      "ScenarioName": "List active WhatsApp conversations with pagination",
+      "Category": "Conversations",
+      "Endpoint": "/api/v1/whatsapp/conversations",
+      "HttpMethod": "GET",
+      "TargetPhone": "+919390406658",
+      "PatientName": "Gunasekher",
+      "Location": "Vijayawada, Andhra Pradesh (500001)",
+      "Doctor": "Dr.KVNN.Santhosh Murthy",
+      "Payload": "{\"limit\": 50, \"offset\": 0}",
+      "ExpectedStatus": "200",
+      "Description": "Fetches conversation sessions to locate customer thread for 919390406658"
+    },
+    {
+      "TestCaseId": "TC-WA-013",
+      "ScenarioName": "Retrieve conversation message thread by ID",
+      "Category": "Conversations",
+      "Endpoint": "/api/v1/whatsapp/conversations/:id/messages",
+      "HttpMethod": "GET",
+      "TargetPhone": "+919390406658",
+      "PatientName": "Gunasekher",
+      "Location": "Vijayawada, Andhra Pradesh (500001)",
+      "Doctor": "Dr.KVNN.Santhosh Murthy",
+      "Payload": "{\"limit\": 50}",
+      "ExpectedStatus": "200",
+      "Description": "Retrieves full chronological message history for active conversation"
+    },
+    {
+      "TestCaseId": "TC-WA-014",
+      "ScenarioName": "Send advisory text notification to existing patient (9390406658)",
+      "Category": "Messages",
+      "Endpoint": "/api/v1/whatsapp/messages/text",
+      "HttpMethod": "POST",
+      "TargetPhone": "+919390406658",
+      "PatientName": "Gunasekher",
+      "Location": "Vijayawada, Andhra Pradesh (500001)",
+      "Doctor": "Dr.KVNN.Santhosh Murthy",
+      "Payload": "{\"to\": \"+919390406658\", \"text\": \"Hello Gunasekher, AWH Hospital Vijayawada advisory: Your medical consultation summary is available in your patient portal.\"}",
+      "ExpectedStatus": "200 / 201",
+      "Description": "Dispatches proactive customer advisory text message to registered patient 9390406658"
+    },
+    {
+      "TestCaseId": "TC-WA-015",
+      "ScenarioName": "Dispatch appointment confirmation template to (9390406658)",
+      "Category": "Messages",
+      "Endpoint": "/api/v1/whatsapp/messages/template",
+      "HttpMethod": "POST",
+      "TargetPhone": "+919390406658",
+      "PatientName": "Gunasekher",
+      "Location": "Vijayawada, Andhra Pradesh (500001)",
+      "Doctor": "Dr.KVNN.Santhosh Murthy",
+      "Payload": "{\"to\": \"+919390406658\", \"templateName\": \"appointment_confirmation\", \"languageCode\": \"en\", \"parameters\": [\"Gunasekher\", \"Dr.KVNN.Santhosh Murthy\", \"2026-10-25 10:30 AM\"]}",
+      "ExpectedStatus": "200 / 201",
+      "Description": "Dispatches appointment confirmation template using approved format to Gunasekher"
+    },
+    {
+      "TestCaseId": "TC-WA-016",
+      "ScenarioName": "Query message delivery status by messageId",
+      "Category": "Messages",
+      "Endpoint": "/api/v1/whatsapp/messages/:waMessageId/status",
+      "HttpMethod": "GET",
+      "TargetPhone": "+919390406658",
+      "PatientName": "Gunasekher",
+      "Location": "Vijayawada, Andhra Pradesh (500001)",
+      "Doctor": "Dr.KVNN.Santhosh Murthy",
+      "Payload": "{}",
+      "ExpectedStatus": "200",
+      "Description": "Queries WhatsApp delivery receipt status (sent/delivered/read) for dispatched message"
+    },
+    {
+      "TestCaseId": "TC-WA-017",
+      "ScenarioName": "Verify native WhatsApp Flow encrypted data exchange contract",
+      "Category": "Meta Flows",
+      "Endpoint": "/api/v1/whatsapp/webhooks/meta/flow",
+      "HttpMethod": "POST",
+      "TargetPhone": "+919390406658",
+      "PatientName": "Gunasekher",
+      "Location": "Vijayawada, Andhra Pradesh (500001)",
+      "Doctor": "Dr.KVNN.Santhosh Murthy",
+      "Payload": "{\"encryptedAesKey\": \"YWVzX2tleV9hd2hfcWFfdGVzdF92YWxpZGF0aW9u\", \"encryptedFlowData\": \"ZW5jcnlwdGVkX2Zsb3dfZGF0YV9mb3JfZ3VuYXNla2hhcl9hcHBvaW50bWVudF92aWpheWF3YWRh\", \"initialVector\": \"aW5pdGlhbF92ZWN0b3JfMTY=\"}",
+      "ExpectedStatus": "200",
+      "Description": "Verifies Meta WhatsApp Flow encrypted interactive appointment payload exchange"
+    },
+    {
+      "TestCaseId": "TC-WA-018",
+      "ScenarioName": "Safely delete temporary QA bot created during execution",
+      "Category": "Bots / Cleanup",
+      "Endpoint": "/api/v1/whatsapp/bots/:id",
+      "HttpMethod": "DELETE",
+      "TargetPhone": "+919390406658",
+      "PatientName": "Gunasekher",
+      "Location": "Vijayawada, Andhra Pradesh (500001)",
+      "Doctor": "Dr.KVNN.Santhosh Murthy",
+      "Payload": "{}",
+      "ExpectedStatus": "200 / 204",
+      "Description": "Deletes temporary test bot to maintain clean environment without residual state"
+    }
+  ],
+  "config": [
+    {
+      "Key": "orchBaseUrl",
+      "Value": "http://13.205.179.0:3001"
+    },
+    {
+      "Key": "wabaId",
+      "Value": "1108368721750601"
+    },
+    {
+      "Key": "phoneNumberId",
+      "Value": "1418859474633101"
+    },
+    {
+      "Key": "verifyToken",
+      "Value": "awhawh"
+    },
+    {
+      "Key": "metaAccessToken",
+      "Value": "EAAeMVrUuEOkBSszRu6EA44FL1hdpa40PFibUvszQNMYEoJlZB7EZCdomEwgbzjpoWoXWE14p1U5AnGys5jLBRJFKZAuHeV8ZBaEqk1IVCIb7U8ZBcZAZBuAVX24z5au33dM3CPt5n2aabZBZAIg2qq0s5cdjUxn8q3RPzLYe7d1uldvsmNlDsWIYistBSaI4aUgZDZD"
+    },
+    {
+      "Key": "targetPhone",
+      "Value": "+919390406658"
+    },
+    {
+      "Key": "patientName",
+      "Value": "Gunasekher"
+    },
+    {
+      "Key": "patientState",
+      "Value": "Andhra Pradesh"
+    },
+    {
+      "Key": "patientCity",
+      "Value": "Vijayawada"
+    },
+    {
+      "Key": "patientPincode",
+      "Value": "500001"
+    },
+    {
+      "Key": "consultingDoctor",
+      "Value": "Dr.KVNN.Santhosh Murthy"
+    }
+  ],
+  "protectedTemplates": [
+    {
+      "TemplateName": "cancel_appointment",
+      "ProtectionStatus": "LOCKED_PRODUCTION_DO_NOT_MODIFY"
+    },
+    {
+      "TemplateName": "doctor_unavailable",
+      "ProtectionStatus": "LOCKED_PRODUCTION_DO_NOT_MODIFY"
+    },
+    {
+      "TemplateName": "patient_confirmation",
+      "ProtectionStatus": "LOCKED_PRODUCTION_DO_NOT_MODIFY"
+    },
+    {
+      "TemplateName": "doctor_availability",
+      "ProtectionStatus": "LOCKED_PRODUCTION_DO_NOT_MODIFY"
+    },
+    {
+      "TemplateName": "appointment_confirmation",
+      "ProtectionStatus": "LOCKED_PRODUCTION_DO_NOT_MODIFY"
+    },
+    {
+      "TemplateName": "reschedule_appointment",
+      "ProtectionStatus": "LOCKED_PRODUCTION_DO_NOT_MODIFY"
+    },
+    {
+      "TemplateName": "book_appointment",
+      "ProtectionStatus": "LOCKED_PRODUCTION_DO_NOT_MODIFY"
+    },
+    {
+      "TemplateName": "appointment_book_existing_patient",
+      "ProtectionStatus": "LOCKED_PRODUCTION_DO_NOT_MODIFY"
+    },
+    {
+      "TemplateName": "cancel_reason",
+      "ProtectionStatus": "LOCKED_PRODUCTION_DO_NOT_MODIFY"
+    },
+    {
+      "TemplateName": "appointment_remainder",
+      "ProtectionStatus": "LOCKED_PRODUCTION_DO_NOT_MODIFY"
+    },
+    {
+      "TemplateName": "appointment_reminder",
+      "ProtectionStatus": "LOCKED_PRODUCTION_DO_NOT_MODIFY"
+    },
+    {
+      "TemplateName": "preferred_language",
+      "ProtectionStatus": "LOCKED_PRODUCTION_DO_NOT_MODIFY"
+    },
+    {
+      "TemplateName": "book__appointment",
+      "ProtectionStatus": "LOCKED_PRODUCTION_DO_NOT_MODIFY"
+    }
+  ]
+}
