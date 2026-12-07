@@ -1,13 +1,13 @@
 /**
  * @file testDataLoader.ts
  * @description
- * Dynamic Test Data Loader that directly reads and maps Excel (`sample/booking.xlsx`),
- * CSV (`sample/booking.csv`), and JSON (`sample/booking.json`) into strongly-typed TypeScript objects.
+ * Dynamic Test Data Loader that directly reads and maps Excel (`sample/web/website_booking_testdata.xlsx`),
+ * WhatsApp (`sample/web/whatsapp_testdata.xlsx`), and Chatbot (`sample/web/chatbot_testdata.xlsx`).
  *
- * All test data and phone numbers are loaded strictly from data files (Excel, CSV, or JSON).
+ * All test data and phone numbers are loaded strictly from data files (Excel).
  * No hardcoded test data or phone numbers are stored in code.
  *
- * Excel Table: `sample/booking.xlsx` (Sheet: `BookingData`)
+ * Excel Table: `sample/web/website_booking_testdata.xlsx` (Sheets: `New_Patient`, `Existing_Patient`)
  * - Columns: Scenario,PatientType,FullName,Email,DOB,Gender,State,City,Pincode,MobileNumber,OTP,Doctor,Month,AppointmentDate,TimeSlot,CarePackage
  *
  * Exported Functions:
@@ -24,6 +24,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import dotenv from 'dotenv';
 import * as XLSX from 'xlsx';
+import { getEnvConfig } from './env';
 
 dotenv.config();
 
@@ -65,6 +66,15 @@ export interface ScenarioRecord {
   Category?: string;
   TestTitle?: string;
   ExpectedResult?: string;
+  Module?: string;
+  Submodule?: string;
+  TestScenario?: string;
+  Preconditions?: string;
+  DetailedExecutionSteps?: string;
+  StepExpectedResults?: string;
+  OverallExpectedResult?: string;
+  TestType?: string;
+  Priority?: string;
 
   // Dynamic Excel & JSON Extended Attributes
   [key: string]: any;
@@ -101,7 +111,7 @@ export interface BookingTestData {
       telugu: string;
     };
   };
-  scenarios: {
+  scenarios?: {
     newPatient: {
       primary: {
         patientType: string;
@@ -227,7 +237,7 @@ export interface BookingTestData {
       sampleQuestions: string[];
     };
   };
-  boundaries?: BookingTestData['scenarios']['boundaries'];
+  boundaries?: any;
   records?: ScenarioRecord[];
 }
 
@@ -237,17 +247,45 @@ export interface BookingTestData {
  */
 export function generateUniquePhone(): string {
   const rows = getAllScenarioRows();
-  const realRow = rows.find(r => r.scenario === 'TC-NP-004' || r.Scenario === 'TC-NP-004')
-    || rows.find(r => r.scenario === 'SM-001' || r.Scenario === 'SM-001')
-    || rows.find(r => r.scenario === 'E2E-NP-001' || r.Scenario === 'E2E-NP-001');
-  return realRow ? realRow.MobileNumber : '9390406658';
+  const realRow = rows.find(r => r.MobileNumber && r.MobileNumber.trim().length >= 10);
+  if (!realRow?.MobileNumber) {
+    throw new Error('MobileNumber not found in loaded Excel test data rows.');
+  }
+  return realRow.MobileNumber;
+}
+
+/**
+ * Unwraps intentional surrounding double-quotes added in Excel to preserve whitespace-only inputs.
+ */
+function unwrapExcelQuotedStrings(rawRow: Record<string, any>): Record<string, any> {
+  const cleaned: Record<string, any> = {};
+  for (const [k, v] of Object.entries(rawRow)) {
+    cleaned[k] = typeof v === 'string' && /^".*"$/.test(v) ? v.slice(1, -1) : v;
+  }
+  return cleaned;
+}
+
+/**
+ * Splits a pipe- or comma-delimited Excel cell value directly from `row.<Column>`.
+ */
+export function splitExcelList(rawValue: unknown): string[] {
+  if (rawValue === undefined || rawValue === null) return [];
+  const raw = String(rawValue).trim();
+  if (!raw) return [];
+  if (raw.includes('|')) {
+    return raw.split('|').map((s) => s.trim().replace(/^"(.*)"$/, '$1'));
+  }
+  return raw.split(',').map((s) => s.trim().replace(/^"(.*)"$/, '$1')).filter(Boolean);
 }
 
 /**
  * Normalizes any raw row object into a fully-typed ScenarioRecord matching the Excel table structure.
  */
-function normalizeRecord(row: Record<string, any>, defaultScenario: string = 'Scenario'): ScenarioRecord {
-  const scenario = String(row['Scenario'] || row['scenario'] || defaultScenario).trim();
+function normalizeRecord(rawRow: Record<string, any>, defaultScenario: string = 'Scenario'): ScenarioRecord {
+  const row = unwrapExcelQuotedStrings(rawRow);
+  const scenario = String(row['Scenario'] || row['scenario'] || row['TestCaseId'] || defaultScenario).trim();
+  const testCaseId = String(row['TestCaseId'] || row['testCaseId'] || scenario).trim();
+  const testType = String(row['TestType'] || row['testType'] || (scenario.includes('INV') ? 'INVALID' : 'VALID')).trim();
   const patientType = String(row['PatientType'] || row['patientType'] || row['patienttype'] || '').trim();
   const fullName = String(row['FullName'] || row['fullName'] || row['fullname'] || '').trim();
   const email = String(row['Email'] || row['email'] || '').trim();
@@ -266,9 +304,22 @@ function normalizeRecord(row: Record<string, any>, defaultScenario: string = 'Sc
   const category = String(row['Category'] || row['category'] || '').trim();
   const testTitle = String(row['TestTitle'] || row['testTitle'] || row['title'] || '').trim();
   const expectedResult = String(row['ExpectedResult'] || row['expectedResult'] || '').trim();
+  const invalidInput = String(row['InvalidInput'] || '').trim();
+  const expectedErrorText = String(row['ExpectedErrorText'] || '').trim();
+  const moduleName = String(row['Module'] || row['module'] || '').trim();
+  const submodule = String(row['Submodule'] || row['submodule'] || '').trim();
+  const testScenario = String(row['TestScenario'] || row['testScenario'] || '').trim();
+  const preconditions = String(row['Preconditions'] || row['preconditions'] || '').trim();
+  const detailedExecutionSteps = String(row['DetailedExecutionSteps'] || row['detailedExecutionSteps'] || '').trim();
+  const stepExpectedResults = String(row['StepExpectedResults'] || row['stepExpectedResults'] || '').trim();
+  const overallExpectedResult = String(row['OverallExpectedResult'] || row['overallExpectedResult'] || expectedResult).trim();
+  const priority = String(row['Priority'] || row['priority'] || '').trim();
 
   return {
+    ...row,
     Scenario: scenario,
+    TestCaseId: testCaseId,
+    TestType: testType,
     PatientType: patientType,
     FullName: fullName,
     Email: email,
@@ -287,8 +338,20 @@ function normalizeRecord(row: Record<string, any>, defaultScenario: string = 'Sc
     Category: category,
     TestTitle: testTitle,
     ExpectedResult: expectedResult,
+    InvalidInput: invalidInput,
+    ExpectedErrorText: expectedErrorText,
+    Module: moduleName,
+    Submodule: submodule,
+    TestScenario: testScenario,
+    Preconditions: preconditions,
+    DetailedExecutionSteps: detailedExecutionSteps,
+    StepExpectedResults: stepExpectedResults,
+    OverallExpectedResult: overallExpectedResult,
+    Priority: priority,
 
     scenario,
+    testCaseId,
+    testType,
     patientType,
     fullName,
     email,
@@ -306,77 +369,52 @@ function normalizeRecord(row: Record<string, any>, defaultScenario: string = 'Sc
     carePackage,
     category,
     testTitle,
-    expectedResult
+    expectedResult,
+    invalidInput,
+    expectedErrorText
   };
 }
 
 
 /**
- * Dynamically retrieves all scenario rows directly from JSON (`sample/booking.json`),
- * Excel (`sample/booking.xlsx`), or CSV (`sample/booking.csv`).
- * Prioritizes `sample/booking.json` as the primary test data source.
+ * Dynamically retrieves all scenario rows directly from Excel (`sample/booking.xlsx`).
+ * 100% Excel-driven architecture.
  */
 export function getAllScenarioRows(): ScenarioRecord[] {
-  const jsonCandidates = resolveCandidatePaths('booking.json');
-  const xlsxCandidates = resolveCandidatePaths('booking.xlsx');
-  const csvCandidates = resolveCandidatePaths('booking.csv');
-
-  // 1. Primary: Read dynamically from JSON (sample/booking.json)
-  for (const jsonPath of jsonCandidates) {
-    if (fs.existsSync(jsonPath)) {
-      try {
-        const parsed = JSON.parse(fs.readFileSync(jsonPath, 'utf-8'));
-        const rows = parsed.records || parsed.scenarios || (Array.isArray(parsed) ? parsed : null);
-        if (rows && Array.isArray(rows) && rows.length > 0) {
-          return rows.map((r: any, idx: number) => normalizeRecord(r, `Row_${idx + 1}`));
-        }
-      } catch (err) {
-        console.warn(`[testDataLoader] Warning reading JSON at ${jsonPath}:`, err);
-      }
-    }
-  }
-
-  // 2. Secondary: Read dynamically from Excel (.xlsx) file if present
+  const xlsxCandidates = [
+    ...resolveCandidatePaths('website_booking_testdata.xlsx'),
+    ...resolveCandidatePaths('booking.xlsx')
+  ];
   const xlsxLib: any = (XLSX as any).readFile ? XLSX : ((XLSX as any).default || XLSX);
+
   for (const xlsxPath of xlsxCandidates) {
     if (fs.existsSync(xlsxPath)) {
       try {
         const workbook = xlsxLib.readFile(xlsxPath);
-        const sheetName = workbook.SheetNames[0];
-        const sheet = workbook.Sheets[sheetName];
-        const rows: any[] = XLSX.utils.sheet_to_json(sheet);
-        if (rows && rows.length > 0) {
-          return rows.map((r, idx) => normalizeRecord(r, `Row_${idx + 1}`));
+        const collected: ScenarioRecord[] = [];
+        const seenScenarios = new Set<string>();
+
+        // Read through all sheets (New_Patient, Existing_Patient, etc.)
+        for (const sheetName of workbook.SheetNames) {
+          const sheet = workbook.Sheets[sheetName];
+          const rows: any[] = XLSX.utils.sheet_to_json(sheet);
+          if (rows && rows.length > 0) {
+            for (let idx = 0; idx < rows.length; idx++) {
+              const rec = normalizeRecord(rows[idx], `${sheetName}_${idx + 1}`);
+              const key = rec.scenario.toLowerCase();
+              if (!seenScenarios.has(key)) {
+                seenScenarios.add(key);
+                collected.push(rec);
+              }
+            }
+          }
+        }
+
+        if (collected.length > 0) {
+          return collected;
         }
       } catch (err) {
         console.warn(`[testDataLoader] Warning reading XLSX at ${xlsxPath}:`, err);
-      }
-    }
-  }
-
-  // 3. Fallback: Read dynamically from CSV file
-  for (const csvPath of csvCandidates) {
-    if (fs.existsSync(csvPath)) {
-      try {
-        const content = fs.readFileSync(csvPath, 'utf-8');
-        const lines = content.split(/\r?\n/).filter(line => line.trim().length > 0 && !line.trim().startsWith('#'));
-        if (lines.length >= 2) {
-          const headers = lines[0].split(',').map(h => h.trim().toLowerCase());
-          const csvRecords: ScenarioRecord[] = [];
-          for (let i = 1; i < lines.length; i++) {
-            const values = lines[i].split(',').map(v => v.trim());
-            const row: Record<string, string> = {};
-            headers.forEach((h, idx) => {
-              row[h] = values[idx] || '';
-            });
-            csvRecords.push(normalizeRecord(row, `Row_${i}`));
-          }
-          if (csvRecords.length > 0) {
-            return csvRecords;
-          }
-        }
-      } catch (err) {
-        console.warn(`[testDataLoader] Warning reading CSV at ${csvPath}:`, err);
       }
     }
   }
@@ -393,53 +431,41 @@ export function getAllScenarioRows(): ScenarioRecord[] {
  * @returns {ScenarioRecord} The parameterized row data
  */
 export function getScenarioData(scenarioId: string, options?: { freshPhone?: boolean }): ScenarioRecord {
-  const rows = getAllScenarioRows();
   const normalizedId = scenarioId.trim().toLowerCase();
-  const matched = rows.find(r => r.scenario.trim().toLowerCase() === normalizedId);
+
+  // Dynamic Routing by domain prefix to segregated Excel workbooks
+  if (normalizedId.includes('chat')) {
+    return getChatbotExcelData(scenarioId) as ScenarioRecord;
+  }
+  if (normalizedId.includes('wa-') || normalizedId.includes('whatsapp')) {
+    return getWhatsAppExcelData(scenarioId) as ScenarioRecord;
+  }
+
+  const rows = getAllScenarioRows();
+  let matched = rows.find(r => 
+    r.scenario.trim().toLowerCase() === normalizedId || 
+    (r.testCaseId && r.testCaseId.trim().toLowerCase() === normalizedId) ||
+    (r.TestCaseId && String(r.TestCaseId).trim().toLowerCase() === normalizedId)
+  );
+
+  // Prefix-tolerant match (e.g. EP-001 <-> TC-EP-001)
+  if (!matched) {
+    const withTc = normalizedId.startsWith('tc-') ? normalizedId : `tc-${normalizedId}`;
+    const withoutTc = normalizedId.startsWith('tc-') ? normalizedId.replace(/^tc-/, '') : normalizedId;
+    matched = rows.find(r => {
+      const rowId = r.scenario.trim().toLowerCase();
+      return rowId === withTc || rowId === withoutTc;
+    });
+  }
 
   if (!matched) {
-    console.warn(`⚠️ [DataLoader Safeguard] Scenario '${scenarioId}' not found in dataset. Using safe baseline record.`);
-    const fallback: ScenarioRecord = rows[0] ? { ...rows[0], scenario: scenarioId, Scenario: scenarioId } : {
-      Scenario: scenarioId,
-      PatientType: 'new',
-      FullName: 'Ramesh Kumar',
-      Email: 'ramesh.kumar@example.com',
-      DOB: '15-05-1995',
-      Gender: 'Male',
-      State: 'Andhra Pradesh',
-      City: 'Tirupati',
-      Pincode: '517541',
-      MobileNumber: '9390406658',
-      OTP: '123456',
-      Doctor: 'Dr.KVNN.Santhosh Murthy',
-      Month: 'October',
-      AppointmentDate: '13',
-      TimeSlot: 'first',
-      CarePackage: 'Silver',
-      scenario: scenarioId,
-      patientType: 'new',
-      fullName: 'Ramesh Kumar',
-      email: 'ramesh.kumar@example.com',
-      dob: '15-05-1995',
-      gender: 'Male',
-      state: 'Andhra Pradesh',
-      city: 'Tirupati',
-      pincode: '517541',
-      phone: '9390406658',
-      otp: '123456',
-      doctor: 'Dr.KVNN.Santhosh Murthy',
-      month: 'October',
-      appointmentDate: '13',
-      timeSlot: 'first',
-      carePackage: 'Silver'
-    };
-    return fallback;
+    throw new Error(`Excel test data not found for scenario '${scenarioId}'. Ensure sample/web/website_booking_testdata.xlsx contains this TestCaseId.`);
   }
 
   const record = { ...matched };
 
   // If freshPhone is requested, dynamically assign real patient number from test data
-  if (options?.freshPhone && record.patientType === 'new') {
+  if (options?.freshPhone && record.patientType.toLowerCase().includes('new')) {
     const uniqueNumber = generateUniquePhone();
     record.phone = uniqueNumber;
     record.MobileNumber = uniqueNumber;
@@ -463,12 +489,12 @@ export const getExcelData = getScenarioData;
 export function getExcelRowByIndex(rowNumber: number, options?: { freshPhone?: boolean }): ScenarioRecord {
   const rows = getAllScenarioRows();
   const idx = rowNumber > 0 ? rowNumber - 1 : 0;
-  const record = rows[idx] || rows[0];
+  const record = rows[idx];
   if (!record) {
-    throw new Error(`No data rows available in sample/booking.csv or sample/booking.json.`);
+    throw new Error(`Row ${rowNumber} is out of bounds in loaded Excel test data (${rows.length} rows).`);
   }
   const copy = { ...record };
-  if (options?.freshPhone && copy.patientType === 'new') {
+  if (options?.freshPhone && copy.patientType.toLowerCase().includes('new')) {
     const uniqueNumber = generateUniquePhone();
     copy.phone = uniqueNumber;
     copy.MobileNumber = uniqueNumber;
@@ -489,8 +515,11 @@ export const getExcelRow = getExcelRowByIndex;
 export function getExcelDataByPhone(mobileNumber: string, options?: { freshPhone?: boolean }): ScenarioRecord {
   const rows = getAllScenarioRows();
   const matched = rows.find(r => r.phone === mobileNumber || r.MobileNumber === mobileNumber);
-  const record = matched ? { ...matched } : getExcelRowByIndex(1);
-  if (options?.freshPhone && record.patientType === 'new') {
+  if (!matched) {
+    throw new Error(`No Excel test data row found matching MobileNumber "${mobileNumber}".`);
+  }
+  const record = { ...matched };
+  if (options?.freshPhone && record.patientType.toLowerCase().includes('new')) {
     const uniqueNumber = generateUniquePhone();
     record.phone = uniqueNumber;
     record.MobileNumber = uniqueNumber;
@@ -502,8 +531,8 @@ export function getExcelDataByPhone(mobileNumber: string, options?: { freshPhone
  * Retrieves a specific cell value directly by Scenario Name and Column Name.
  *
  * Examples:
- * - `getExcelValue('SM-001', 'FullName')` -> "Guna Sekhar"
- * - `getExcelValue('SM-001', 'MobileNumber')` -> "9390406658"
+ * - `getExcelValue('TC-EP-001', 'FullName')` -> Reads patient FullName cell from Excel
+ * - `getExcelValue('TC-EP-001', 'MobileNumber')` -> Reads MobileNumber cell from Excel
  *
  * @param {string} scenarioName - The scenario name/ID (e.g. "SM-001")
  * @param {string} columnName - The column name (e.g. "MobileNumber", "FullName", "DOB", "Doctor")
@@ -530,8 +559,10 @@ export function getExcelValue(scenarioName: string, columnName: string): string 
 export function getExcelCell(rowNumber: number, column: number | string): string {
   const rows = getAllScenarioRows();
   const idx = rowNumber > 0 ? rowNumber - 1 : 0;
-  const record = rows[idx] || rows[0];
-  if (!record) return '';
+  const record = rows[idx];
+  if (!record) {
+    throw new Error(`Row ${rowNumber} not found in loaded Excel test data.`);
+  }
 
   if (typeof column === 'string') {
     return getExcelValue(record.Scenario, column);
@@ -548,87 +579,235 @@ export function getExcelCell(rowNumber: number, column: number | string): string
 }
 
 /**
- * Loads configuration & test data dynamically from `sample/booking.json`.
+ * Loads configuration & test data dynamically from environment and Excel.
  *
  * @returns {BookingTestData} Standardized booking test data object
  */
 export function getTestData(): BookingTestData {
-  const jsonCandidates = resolveCandidatePaths('booking.json');
-  for (const jsonPath of jsonCandidates) {
-    if (fs.existsSync(jsonPath)) {
-      try {
-        const parsed = JSON.parse(fs.readFileSync(jsonPath, 'utf-8')) as BookingTestData;
-        if (parsed.application || parsed.records) {
-          return parsed;
-        }
-      } catch (err) {
-        console.warn(`[testDataLoader] Warning loading JSON configuration from ${jsonPath}:`, err);
+  const envCfg = getEnvConfig();
+  return {
+    application: {
+      url: envCfg.baseURL,
+      title: '',
+      languages: {
+        english: '',
+        hindi: '',
+        telugu: ''
       }
-    }
-  }
-  throw new Error(`Could not load configuration from sample/booking.json.`);
+    },
+    records: getAllScenarioRows() as any
+  };
 }
 
 /**
  * ============================================================================
- * DOMAIN-SPECIFIC SEGREGATED TEST DATA LOADERS
+ * DOMAIN-SPECIFIC SEGREGATED TEST DATA LOADERS (EXCEL .xlsx)
  * ============================================================================
  */
 
 /**
- * Retrieves test data specifically from Website Booking dataset (`sample/website_booking_testdata.json` or `.xlsx`)
+ * Retrieves test data specifically from Website Booking dataset (`sample/web/website_booking_testdata.xlsx`)
+ * Scans all sheets: WebsiteBooking, New_Patient, Existing_Patient, Scheduling_and_Smoke.
  */
-export function getWebsiteExcelData(testCaseId: string): any {
-  const jsonCandidates = resolveCandidatePaths('website_booking_testdata.json');
-  for (const p of jsonCandidates) {
+export function getWebsiteExcelData(testCaseId: string): ScenarioRecord {
+  const xlsxCandidates = [
+    ...resolveCandidatePaths('website_booking_testdata.xlsx'),
+    ...resolveCandidatePaths('booking.xlsx')
+  ];
+  const xlsxLib: any = (XLSX as any).readFile ? XLSX : ((XLSX as any).default || XLSX);
+  for (const p of xlsxCandidates) {
     if (fs.existsSync(p)) {
       try {
-        const rows = JSON.parse(fs.readFileSync(p, 'utf-8'));
-        const found = rows.find((r: any) => (r.TestCaseId || r.Scenario || '').toLowerCase() === testCaseId.toLowerCase());
-        if (found) return found;
-      } catch (e) {
-        // Fallback
-      }
+        const wb = xlsxLib.readFile(p);
+        for (const sheetName of wb.SheetNames) {
+          const rows: any[] = XLSX.utils.sheet_to_json(wb.Sheets[sheetName]);
+          const found = rows.find((r: any) =>
+            (r.TestCaseId || r.Scenario || '').trim().toLowerCase() === testCaseId.trim().toLowerCase() ||
+            (r.TestCaseId || r.Scenario || '').trim().toLowerCase() === `tc-${testCaseId.trim().toLowerCase()}`
+          );
+          if (found) {
+            return normalizeRecord(found, testCaseId);
+          }
+        }
+      } catch (e) {}
     }
   }
-  return getExcelData(testCaseId);
+  throw new Error(`Website booking Excel row for TestCaseId "${testCaseId}" not found in website_booking_testdata.xlsx`);
 }
 
 /**
- * Retrieves test data specifically from Asha Chatbot dataset (`sample/chatbot_testdata.json` or `.xlsx`)
+ * Retrieves test data specifically from Asha Chatbot dataset (`sample/web/chatbot_testdata.xlsx`)
+ * Scans sheets: Chatbot_Data, Chatbot.
  */
 export function getChatbotExcelData(testCaseId: string): any {
-  const jsonCandidates = resolveCandidatePaths('chatbot_testdata.json');
-  for (const p of jsonCandidates) {
+  const xlsxCandidates = resolveCandidatePaths('chatbot_testdata.xlsx');
+  const xlsxLib: any = (XLSX as any).readFile ? XLSX : ((XLSX as any).default || XLSX);
+  for (const p of xlsxCandidates) {
     if (fs.existsSync(p)) {
       try {
-        const rows = JSON.parse(fs.readFileSync(p, 'utf-8'));
-        const found = rows.find((r: any) => (r.TestCaseId || r.Scenario || '').toLowerCase() === testCaseId.toLowerCase());
-        if (found) return found;
-      } catch (e) {
-        // Fallback
-      }
+        const wb = xlsxLib.readFile(p);
+        for (const sheetName of wb.SheetNames) {
+          const rows: any[] = XLSX.utils.sheet_to_json(wb.Sheets[sheetName]);
+          const found = rows.find((r: any) =>
+            (r.TestCaseId || r.Scenario || '').trim().toLowerCase() === testCaseId.trim().toLowerCase() ||
+            (r.TestCaseId || r.Scenario || '').trim().toLowerCase() === `tc-${testCaseId.trim().toLowerCase()}`
+          );
+          if (found) {
+            const raw = unwrapExcelQuotedStrings(found);
+            return {
+              Scenario: raw.Scenario || raw.TestCaseId || testCaseId,
+              scenario: raw.Scenario || raw.TestCaseId || testCaseId,
+              TestCaseId: raw.TestCaseId || raw.Scenario || testCaseId,
+              Module: raw.Module || '',
+              TestTitle: raw.TestTitle || '',
+              TestingTechnique: raw.TestingTechnique || '',
+              Preconditions: raw.Preconditions || '',
+              InteractionType: raw.InteractionType || '',
+              QuickAction: raw.QuickAction || raw.QuickActionButton || '',
+              QuickActionButton: raw.QuickActionButton || raw.QuickAction || '',
+              UserMessage: raw.UserMessage || raw.QueryMessage || '',
+              QueryMessage: raw.QueryMessage || raw.UserMessage || '',
+              ExpectedTitle: raw.ExpectedTitle || '',
+              ExpectedSubtitle: raw.ExpectedSubtitle || '',
+              ExpectedKeyword: raw.ExpectedKeyword || raw.ExpectedText || '',
+              ExpectedText: raw.ExpectedText || raw.ExpectedKeyword || '',
+              TestSteps: raw.TestSteps || '',
+              ValidationAssertions: raw.ValidationAssertions || '',
+              ExpectedResult: raw.ExpectedResult || '',
+              Status: String(raw.Status ?? ''),
+              ...raw
+            };
+          }
+        }
+      } catch (e) {}
     }
   }
-  return getExcelData(testCaseId);
+  throw new Error(`Chatbot Excel row for TestCaseId "${testCaseId}" not found in chatbot_testdata.xlsx`);
 }
 
 /**
- * Retrieves test data specifically from WhatsApp dataset (`sample/whatsapp_testdata.json` or `.xlsx`)
+ * Retrieves test data specifically from WhatsApp dataset (`sample/web/whatsapp_testdata.xlsx`)
+ * Scans sheets: WhatsApp_Data, WhatsApp, WA_unified.
  */
 export function getWhatsAppExcelData(testCaseId: string): any {
-  const jsonCandidates = resolveCandidatePaths('whatsapp_testdata.json');
-  for (const p of jsonCandidates) {
+  const xlsxCandidates = resolveCandidatePaths('whatsapp_testdata.xlsx');
+  const xlsxLib: any = (XLSX as any).readFile ? XLSX : ((XLSX as any).default || XLSX);
+  for (const p of xlsxCandidates) {
     if (fs.existsSync(p)) {
       try {
-        const rows = JSON.parse(fs.readFileSync(p, 'utf-8'));
-        const found = rows.find((r: any) => (r.TestCaseId || r.Scenario || '').toLowerCase() === testCaseId.toLowerCase());
-        if (found) return found;
-      } catch (e) {
-        // Fallback
-      }
+        const wb = xlsxLib.readFile(p);
+        for (const sheetName of wb.SheetNames) {
+          const rows: any[] = XLSX.utils.sheet_to_json(wb.Sheets[sheetName]);
+          const found = rows.find((r: any) =>
+            (r.TestCaseId || r.Scenario || '').trim().toLowerCase() === testCaseId.trim().toLowerCase() ||
+            (r.TestCaseId || r.Scenario || '').trim().toLowerCase() === `tc-${testCaseId.trim().toLowerCase()}`
+          );
+          if (found) {
+            const raw = unwrapExcelQuotedStrings(found);
+            return {
+              Scenario: raw.Scenario || raw.TestCaseId || testCaseId,
+              scenario: raw.Scenario || raw.TestCaseId || testCaseId,
+              TestCaseId: raw.TestCaseId || raw.Scenario || testCaseId,
+              Module: raw.Module || '',
+              TestTitle: raw.TestTitle || '',
+              TestingTechnique: raw.TestingTechnique || '',
+              Preconditions: raw.Preconditions || '',
+              InteractionType: raw.InteractionType || '',
+              HelplinePhone: String(raw.HelplinePhone || ''),
+              TargetUrl: String(raw.TargetUrl || ''),
+              ExpectedTarget: String(raw.ExpectedTarget || ''),
+              ExpectedText: String(raw.ExpectedText || ''),
+              MinDimension: raw.MinDimension ? Number(raw.MinDimension) : 0,
+              TestSteps: raw.TestSteps || '',
+              ValidationAssertions: raw.ValidationAssertions || '',
+              ExpectedResult: raw.ExpectedResult || '',
+              Status: String(raw.Status ?? ''),
+              ...raw
+            };
+          }
+        }
+      } catch (e) {}
     }
   }
-  return getExcelData(testCaseId);
+  throw new Error(`WhatsApp Excel row for TestCaseId "${testCaseId}" not found in whatsapp_testdata.xlsx`);
 }
+
+/** Convenience Aliases for Domain Loaders */
+export const getWebData = getWebsiteExcelData;
+export const getChatbotData = getChatbotExcelData;
+export const getWhatsAppData = getWhatsAppExcelData;
+
+/**
+ * Reads all rows from a specific sheet in a target Excel file.
+ */
+export function getSheetRows(fileName: string, sheetName: string): any[] {
+  const xlsxCandidates = resolveCandidatePaths(fileName);
+  const xlsxLib: any = (XLSX as any).readFile ? XLSX : ((XLSX as any).default || XLSX);
+  for (const p of xlsxCandidates) {
+    if (fs.existsSync(p)) {
+      try {
+        const wb = xlsxLib.readFile(p);
+        if (wb.Sheets[sheetName]) {
+          return XLSX.utils.sheet_to_json(wb.Sheets[sheetName]);
+        }
+      } catch (e) {}
+    }
+  }
+  return [];
+}
+
+export function getNewPatientRows(): any[] {
+  return getSheetRows('website_booking_testdata.xlsx', 'New_Patient');
+}
+
+export function getExistingPatientRows(): any[] {
+  return getSheetRows('website_booking_testdata.xlsx', 'Existing_Patient');
+}
+
+export function getSchedulingRows(): any[] {
+  return getSheetRows('website_booking_testdata.xlsx', 'Scheduling_and_Smoke');
+}
+
+export function getAllChatbotRows(): any[] {
+  return getSheetRows('chatbot_testdata.xlsx', 'Chatbot_Data');
+}
+
+export function getAllWhatsAppRows(): any[] {
+  return getSheetRows('whatsapp_testdata.xlsx', 'WhatsApp_Data');
+}
+
+/**
+ * Extracts a key=value parameter cleanly from a row's pipe-delimited `TestData` string
+ * (or falls back to an exact matching column property if present). Zero hardcoded defaults.
+ */
+export function getTestDataParam(row: Record<string, any>, key: string): string {
+  if (!row || !key) return '';
+  if (row[key] !== undefined && row[key] !== null && String(row[key]).trim() !== '') {
+    return String(row[key]).trim().replace(/^"(.*)"$/, '$1');
+  }
+  const td = String(row.TestData || '').trim();
+  if (!td) return '';
+  const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const match = td.match(new RegExp(`(?:^|\\|)\\s*${escaped}\\s*=([^|]*)`, 'i'));
+  return match ? match[1].trim().replace(/^"(.*)"$/, '$1') : '';
+}
+
+/**
+ * Extracts a list from an explicit Excel column or `TestData` parameter key.
+ * Pipe-delimited values preserve explicit quoted empty tokens (`""`), while comma-delimited lists filter empties.
+ */
+export function getTestDataList(row: Record<string, any>, key: string): string[] {
+  if (!row || !key) return [];
+  if (row[key] !== undefined && row[key] !== null && String(row[key]).trim() !== '') {
+    const rawCol = String(row[key]).trim();
+    if (rawCol.includes('|')) {
+      return rawCol.split('|').map((s) => s.trim().replace(/^"(.*)"$/, '$1'));
+    }
+    return rawCol.split(',').map((s) => s.trim().replace(/^"(.*)"$/, '$1')).filter(Boolean);
+  }
+  const val = getTestDataParam(row, key);
+  if (!val) return [];
+  return val.split(',').map((s) => s.trim()).filter(Boolean);
+}
+
 

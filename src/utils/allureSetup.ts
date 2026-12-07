@@ -57,9 +57,9 @@ let isAllureSetupDone = false;
  * // In test fixture beforeAll or worker setup:
  * setupAllureEnvironment();
  */
-export function setupAllureEnvironment(): void {
+export function setupAllureEnvironment(mode: 'web' | 'api' = 'web'): void {
   // Prevent duplicate execution during multi-worker parallel execution or fixture tear-down.
-  if (isAllureSetupDone) return;
+  if (isAllureSetupDone && mode === 'web') return;
   
   const resultsDir = path.resolve(process.cwd(), 'allure-results');
   if (!fs.existsSync(resultsDir)) {
@@ -67,54 +67,93 @@ export function setupAllureEnvironment(): void {
   }
 
   const config = getEnvConfig();
-  const envName = (process.env.ENV || 'uat').toUpperCase();
-  const buildName = process.env.BUILD_NAME || (process.env.BUILD_NUMBER ? `Build ${process.env.BUILD_NUMBER}` : 'Build 6');
-  const buildNumber = process.env.BUILD_NUMBER || '6';
+  const envName = config.name.toUpperCase();
+  const buildNumber = process.env.BUILD_NUMBER ?? '';
+  const buildName = process.env.BUILD_NAME ?? (buildNumber ? `Build ${buildNumber}` : '');
 
-  const envContent = [
+  const envLines = [
     `Build_Version=${buildName}`,
     `Build_Number=${buildNumber}`,
     `Platform=${process.platform}`,
     `Node_Version=${process.version}`,
     `Target_Environment=${envName}`,
-    `Base_URL=${config.baseURL}`,
-    `Automation_Framework=Playwright POM TypeScript`,
-  ].join('\n');
+  ];
 
-  fs.writeFileSync(path.join(resultsDir, 'environment.properties'), envContent);
+  if (mode === 'api') {
+    envLines.push(
+      `Execution_Scope=API Automation (HMS Core + AI/WhatsApp Orchestrator)`,
+      `HMS_API_Base_URL=${config.apiBaseURL || ''}`,
+      `ORCH_API_Base_URL=${config.orchBaseURL || ''}`,
+      `Target_Patient_Phone=${process.env.TEST_PHONE || ''}`,
+      `Target_Patient_Name=${process.env.TEST_PATIENT_NAME || ''}`,
+      `Automation_Framework=Playwright API TypeScript`
+    );
+  } else {
+    envLines.push(
+      `Base_URL=${config.baseURL}`,
+      `Automation_Framework=Playwright POM TypeScript`
+    );
+  }
+
+  fs.writeFileSync(path.join(resultsDir, 'environment.properties'), envLines.join('\n'));
 
   const executorContent = {
-    name: "AWH Hospital QA Automation Runner",
-    type: "local",
+    name: mode === 'api' ? 'AWH Hospital API QA Automation Runner' : 'AWH Hospital QA Automation Runner',
+    type: 'local',
     buildName: buildName,
-    buildUrl: config.baseURL,
-    buildOrder: parseInt(buildNumber, 10) || 6,
-    reportName: `AWH Hospital Test Report - ${buildName}`
+    buildUrl: mode === 'api' ? (config.apiBaseURL || config.baseURL) : config.baseURL,
+    buildOrder: parseInt(buildNumber, 10) || 8,
+    reportName: mode === 'api'
+      ? `AWH Hospital API Automation Report - ${buildName}`
+      : `AWH Hospital Test Report - ${buildName}`
   };
   fs.writeFileSync(path.join(resultsDir, 'executor.json'), JSON.stringify(executorContent, null, 2));
 
-  const categoriesContent = [
-    {
-      name: "Product Defects & Validation Errors",
-      matchedStatuses: ["failed"],
-      messageRegex: ".*CustomAssertionError.*|.*Validation Failure.*"
-    },
-    {
-      name: "Timeout & Element Locator Failures",
-      matchedStatuses: ["failed"],
-      messageRegex: ".*TimeoutError.*|.*LocatorError.*|.*DetachedElementError.*"
-    },
-    {
-      name: "Network & Environment Failures",
-      matchedStatuses: ["failed"],
-      messageRegex: ".*NetworkError.*|.*net::ERR.*|.*TargetClosedError.*"
-    },
-    {
-      name: "Configuration & File Errors",
-      matchedStatuses: ["failed"],
-      messageRegex: ".*FileNotFoundError.*|.*JsonParseError.*|.*ConfigurationError.*"
-    }
-  ];
+  const categoriesContent = mode === 'api'
+    ? [
+        {
+          name: "Blocked (Environment / Host Offline / Manual OTP Timeout)",
+          matchedStatuses: ["failed"],
+          messageRegex: ".*BLOCKED \\(Env\\).*|.*ECONNREFUSED.*|.*ENOTFOUND.*|.*Manual API OTP.*|.*API host unreachable.*"
+        },
+        {
+          name: "HTTP 5xx Backend Server Failures",
+          matchedStatuses: ["failed"],
+          messageRegex: ".*but got 5[0-9]{2}.*|.*Server returned status 5[0-9]{2}.*"
+        },
+        {
+          name: "API Contract & Business Verification Defects",
+          matchedStatuses: ["failed"],
+          messageRegex: ".*Expected status.*|.*Schema validation.*|.*Expected real output.*"
+        },
+        {
+          name: "Timeout & Execution Errors",
+          matchedStatuses: ["failed"],
+          messageRegex: ".*TimeoutError.*|.*exceeded.*"
+        }
+      ]
+    : [
+        {
+          name: "Product Defects & Validation Errors",
+          matchedStatuses: ["failed"],
+          messageRegex: ".*CustomAssertionError.*|.*Validation Failure.*"
+        },
+        {
+          name: "Timeout & Element Locator Failures",
+          matchedStatuses: ["failed"],
+          messageRegex: ".*TimeoutError.*|.*LocatorError.*|.*DetachedElementError.*"
+        },
+        {
+          name: "Network & Environment Failures",
+          matchedStatuses: ["failed"],
+          messageRegex: ".*NetworkError.*|.*net::ERR.*|.*TargetClosedError.*"
+        },
+        {
+          name: "Configuration & File Errors",
+          matchedStatuses: ["failed"],
+          messageRegex: ".*FileNotFoundError.*|.*JsonParseError.*|.*ConfigurationError.*"
+        }
+      ];
   fs.writeFileSync(path.join(resultsDir, 'categories.json'), JSON.stringify(categoriesContent, null, 2));
 
   isAllureSetupDone = true;

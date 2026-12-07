@@ -54,6 +54,14 @@ export function formatDate(date: Date): string {
 }
 
 /**
+ * Normalizes DD-MM-YYYY or DD/MM/YYYY date strings into HTML5 `<input type="date">` ISO format (`YYYY-MM-DD`).
+ */
+export function formatHtmlDateInput(value: string): string {
+    const match = value.trim().match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
+    return match ? `${match[3]}-${match[2].padStart(2, '0')}-${match[1].padStart(2, '0')}` : value;
+}
+
+/**
  * Generates a random alphanumeric string consisting of ASCII uppercase letters,
  * lowercase letters, and digits.
  *

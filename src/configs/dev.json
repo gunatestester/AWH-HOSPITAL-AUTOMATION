@@ -1,6 +1,6 @@
 {
   "name": "dev",
   "baseURL": "https://awh-website-booking-form.vercel.app/",
-  "apiBaseURL": "http://13.205.179.0:3000",
+  "apiBaseURL": "http://15.252.112.35:3000",
   "orchBaseURL": "http://13.205.179.0:3001"
 }

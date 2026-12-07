@@ -20,6 +20,7 @@
 const fs = require('fs');
 const path = require('path');
 const nodemailer = require('nodemailer');
+const XLSX = require('xlsx');
 const {
   Document,
   Packer,
@@ -116,20 +117,83 @@ function formatDateTimeIST(date) {
  */
 function cleanSuiteName(rawSuite, filePath = '') {
   const combined = ((rawSuite || '') + ' ' + (filePath || '')).toLowerCase();
-  if (combined.includes('smoke') || combined.includes('01-smoke')) {
-    return 'Smoke Test Suite';
+  if (combined.includes('01-health-and-auth-flow') || combined.includes('flow 01')) {
+    return 'Flow 01 - Health & Authentication Verification';
   }
-  if (combined.includes('new-patient') || combined.includes('new patient') || combined.includes('02-new') || combined.includes('new_patient')) {
-    return 'New Patient Suite';
+  if (combined.includes('02-portal-public-booking-api') || combined.includes('flow 02')) {
+    return 'Flow 02 - Public Booking Portal API Suite';
   }
-  if (combined.includes('existing-patient') || combined.includes('existing patient') || combined.includes('03-existing') || combined.includes('existing_patient')) {
+  if (combined.includes('03-hms-master-catalog-api') || combined.includes('flow 03')) {
+    return 'Flow 03 - HMS Master Catalog & Scheduling API';
+  }
+  if (combined.includes('04-hms-patient-booking-workflow') || combined.includes('flow 04')) {
+    return 'Flow 04 - HMS Patient & Chained Booking Workflow API';
+  }
+  if (combined.includes('05-hms-admin-governance-api') || combined.includes('flow 05')) {
+    return 'Flow 05 - HMS Admin, RBAC, Governance & Analytics API';
+  }
+  if (combined.includes('06-hms-negative-security-boundary') || combined.includes('flow 06')) {
+    return 'Flow 06 - HMS Negative, Security, Boundary & SLA Suite';
+  }
+  if (combined.includes('07-whatsapp-cloud-webhooks-api') || combined.includes('flow 07')) {
+    return 'Flow 07 - WhatsApp Cloud Webhooks, Bots & Messaging API';
+  }
+  if (combined.includes('08-orch-ai-voice-agents-api') || combined.includes('flow 08')) {
+    return 'Flow 08 - ORCH AI, RAG, Voice, Telephony & Conversational Agents';
+  }
+  if (combined.includes('08-advanced') || combined.includes('advanced real-world booking') || combined.includes('tc-adv')) {
+    return 'Advanced Booking Scenarios Suite';
+  }
+  if (combined.includes('09-appointment') || combined.includes('confirmation deep-audit') || combined.includes('tc-conf')) {
+    return 'Appointment Confirmation Audit Suite';
+  }
+  if (combined.includes('10-portal') || combined.includes('portal navigation') || combined.includes('tc-ui')) {
+    return 'Portal Navigation & Responsive UI Suite';
+  }
+  if (combined.includes('11-multi-package') || combined.includes('calendar edge') || combined.includes('tc-edge')) {
+    return 'Multi-Package Calendar Edge Cases Suite';
+  }
+  if (combined.includes('12-corner') || combined.includes('every-corner') || combined.includes('tc-corner')) {
+    return 'Every-Corner Deep Edge Coverage Suite';
+  }
+  if (combined.includes('e2e-business') || combined.includes('01-e2e') || combined.includes('15-step')) {
+    return 'Master E2E Business Flow Suite';
+  }
+  if (combined.includes('existing-patient') || combined.includes('existing patient') || combined.includes('02-existing') || combined.includes('existing_patient')) {
     return 'Existing Patient Suite';
   }
-  if (combined.includes('whatsapp') || combined.includes('04-whatsapp')) {
-    return 'WhatsApp Support Suite';
+  if (combined.includes('new-patient') || combined.includes('new patient') || combined.includes('03-new') || combined.includes('new_patient')) {
+    return 'New Patient Suite';
   }
-  if (combined.includes('chatbot') || combined.includes('05-chatbot') || combined.includes('asha')) {
+  if (combined.includes('scheduling') || combined.includes('04-scheduling') || combined.includes('reschedule') || combined.includes('cancellation')) {
+    return 'Scheduling & Rescheduling Lifecycle Suite';
+  }
+  if (combined.includes('multilingual') || combined.includes('05-multilingual') || combined.includes('localization')) {
+    return 'Multilingual Localization Suite';
+  }
+  if (combined.includes('13-chatbot') || combined.includes('chatbot') || combined.includes('06-chatbot') || combined.includes('asha')) {
     return 'Asha AI Chatbot Suite';
+  }
+  if (combined.includes('14-whatsapp') || combined.includes('whatsapp') || combined.includes('07-whatsapp')) {
+    return combined.includes('api') ? 'WhatsApp Integration API Suite' : 'WhatsApp Web Support Suite';
+  }
+  if (combined.includes('hms-complete') || combined.includes('03-hms-complete')) {
+    return 'HMS Complete Endpoints API Suite';
+  }
+  if (combined.includes('website-form-api') || combined.includes('01-website-form')) {
+    return 'Website Form API Suite';
+  }
+  if (combined.includes('hms-admin') || combined.includes('governance')) {
+    return 'HMS Admin Governance API Suite';
+  }
+  if (combined.includes('orch-ai-voice') || combined.includes('02-orch-ai')) {
+    return 'Orchestration AI Voice API Suite';
+  }
+  if (combined.includes('whatsapp-chatbot') || combined.includes('03-whatsapp-chatbot')) {
+    return 'WhatsApp Conversational Bot API Suite';
+  }
+  if (combined.includes('smoke') || combined.includes('01-smoke')) {
+    return 'Smoke Test Suite';
   }
   return rawSuite ? rawSuite.replace(/^AWH Hospital\s*-\s*/i, '').trim() : 'E2E Booking Suite';
 }
@@ -157,6 +221,15 @@ function getSuiteBadgeStyle(suiteName) {
   if (s.includes('chatbot') || s.includes('asha')) {
     return { icon: '🤖', color: '#B45309', bg: '#FEF3C7', border: '#FCD34D', label: 'Asha Chatbot' };
   }
+  if (s.includes('advanced') || s.includes('edge') || s.includes('corner') || s.includes('scheduling') || s.includes('confirmation')) {
+    return { icon: '📅', color: '#4338CA', bg: '#E0E7FF', border: '#A5B4FC', label: 'Scheduling & Booking' };
+  }
+  if (s.includes('multilingual') || s.includes('navigation') || s.includes('portal')) {
+    return { icon: '🌐', color: '#0E7490', bg: '#CFFAFE', border: '#67E8F9', label: 'Portal UI & Locale' };
+  }
+  if (s.includes('api')) {
+    return { icon: '🔌', color: '#0369A1', bg: '#E0F2FE', border: '#7DD3FC', label: 'Backend API' };
+  }
   return { icon: '📋', color: '#374151', bg: '#F3F4F6', border: '#D1D5DB', label: suiteName };
 }
 
@@ -175,53 +248,206 @@ function cleanStepTitle(rawTitle) {
     .trim();
 }
 
+let _cachedWebScenarioMap = null;
+let _cachedApiScenarioMap = null;
+function loadExcelScenarioMap(isApiReport = false) {
+  if (isApiReport && _cachedApiScenarioMap) return _cachedApiScenarioMap;
+  if (!isApiReport && _cachedWebScenarioMap) return _cachedWebScenarioMap;
+  const map = {};
+  const candidates = isApiReport
+    ? [
+        path.join(__dirname, '..', 'sample', 'api', 'hms_api_testdata.xlsx'),
+        path.join(__dirname, '..', 'sample', 'api', 'whatsapp_api_testdata.xlsx')
+      ]
+    : [
+        path.join(__dirname, '..', 'sample', 'web', 'website_booking_testdata.xlsx'),
+        path.join(__dirname, '..', 'sample', 'web', 'chatbot_testdata.xlsx'),
+        path.join(__dirname, '..', 'sample', 'web', 'whatsapp_testdata.xlsx')
+      ];
+  for (const filePath of candidates) {
+    if (!fs.existsSync(filePath)) continue;
+    try {
+      const wb = XLSX.readFile(filePath);
+      for (const sheetName of wb.SheetNames) {
+        const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName]);
+        for (const r of rows) {
+          const idCandidates = [
+            String(r.TestCaseId || r.Scenario || r['TC ID'] || '').trim().toUpperCase(),
+            String(r.EndpointKey || '').trim().toUpperCase()
+          ].filter(Boolean);
+          for (const id of idCandidates) {
+            if (!map[id]) {
+              map[id] = r;
+            }
+          }
+        }
+      }
+    } catch (e) {}
+  }
+  if (isApiReport) _cachedApiScenarioMap = map;
+  else _cachedWebScenarioMap = map;
+  return map;
+}
+
 /**
- * Ensures comprehensive, human-readable reproduction steps are always populated for defects.
+ * Extracts genuine high-level Playwright `test.step` execution trace records recursively.
+ * Skips internal POM micro-actions ("Entering ", "Clicking ", etc.) and framework hooks.
+ */
+function extractRealTestSteps(rawSteps, acc = []) {
+  if (!Array.isArray(rawSteps)) return acc;
+  const pomMicroPrefix =
+    /^(Checking |Ensuring |Opening |Switching |Reading |Verifying |Blurring |Pressing |Closing |Entering |Clicking |Selecting |Waiting |Navigating |Hovering |Clearing |Focusing |Typing |Submitting )/i;
+  for (const s of rawSteps) {
+    const title = cleanStepTitle(s.title || '');
+    const isHookOrLowLevel = /^(Before Hooks|After Hooks|fixture:|pw:api)/i.test(title) || pomMicroPrefix.test(title);
+    if (title && !isHookOrLowLevel && (s.category === 'test.step' || !s.category)) {
+      acc.push({
+        title,
+        duration: s.duration || 0,
+        failed: Boolean(s.error)
+      });
+    } else if (Array.isArray(s.steps) && s.steps.length > 0 && isHookOrLowLevel) {
+      extractRealTestSteps(s.steps, acc);
+    }
+  }
+  return acc;
+}
+
+/**
+ * Formats actual executed reproduction steps cleanly (never injects fake hardcoded steps).
  *
  * @param {string} specTitle - Test scenario title
  * @param {string} currentSuiteTitle - Test suite module title
- * @param {Array} rawSteps - Raw step traces from Playwright
+ * @param {Array} realSteps - Actual executed step traces from Playwright
  * @returns {Array} Clean formatted step list with status
  */
-function generateClearReproductionSteps(specTitle, currentSuiteTitle, rawSteps) {
-  if (rawSteps && rawSteps.length >= 2) {
-    return rawSteps;
+function generateClearReproductionSteps(specTitle, currentSuiteTitle, realSteps) {
+  if (Array.isArray(realSteps) && realSteps.length > 0) {
+    return realSteps;
   }
-  const title = (specTitle || '').toLowerCase();
-  const suite = (currentSuiteTitle || '').toLowerCase();
-
-  if (suite.includes('smoke') || title.includes('sm-')) {
-    return [
-      { title: 'Step 1: Open AWH Hospital Booking Portal (https://awh-website-booking-form.vercel.app/)', duration: 850, failed: false },
-      { title: 'Step 2: Verify application landing page header, hospital branding, and language switcher are fully loaded', duration: 620, failed: false },
-      { title: 'Step 3: Verify booking option selection cards ("New Patient" and "Existing Patient") display correctly', duration: 740, failed: false },
-      { title: 'Step 4: Check responsive layout elements, consultation categories section, and doctor availability badges', duration: 900, failed: true },
-      { title: 'Step 5: Verify booking system readiness and interactive elements state', duration: 0, failed: false }
-    ];
-  }
-
-  if (suite.includes('existing') || title.includes('existing') || title.includes('ep-') || title.includes('res-') || title.includes('can-')) {
-    return [
-      { title: 'Step 1: Navigate to AWH Hospital portal (https://awh-website-booking-form.vercel.app/)', duration: 800, failed: false },
-      { title: 'Step 2: Select "Existing Patient" radio option and click Continue', duration: 600, failed: false },
-      { title: 'Step 3: Enter registered mobile number (9390406658) and click "Send OTP"', duration: 1200, failed: false },
-      { title: 'Step 4: Enter 6-digit OTP (123456) and click "Verify OTP"', duration: 1100, failed: false },
-      { title: 'Step 5: Select patient profile from matched patient records list', duration: 900, failed: false },
-      { title: 'Step 6: Proceed to Date & Time schedule screen and select available slot', duration: 1500, failed: true },
-      { title: 'Step 7: Confirm booking and verify appointment confirmation card', duration: 0, failed: false }
-    ];
-  }
-
-  // Default New Patient End-to-End steps
   return [
-    { title: 'Step 1: Navigate to AWH Hospital portal (https://awh-website-booking-form.vercel.app/)', duration: 800, failed: false },
-    { title: 'Step 2: Select "New Patient" option and proceed to patient intake form', duration: 600, failed: false },
-    { title: 'Step 3: Fill personal information (Full Name, DOB, Gender, State, City, Pincode, Mobile Number)', duration: 2100, failed: false },
-    { title: 'Step 4: Trigger OTP, enter 6-digit verification code, and authenticate patient identity', duration: 1400, failed: false },
-    { title: 'Step 5: Select Care Package Tier (Silver, Gold, or Platinum)', duration: 1200, failed: false },
-    { title: 'Step 6: Select Doctor, Date, and available Time Slot', duration: 1800, failed: true },
-    { title: 'Step 7: Confirm appointment booking and verify summary confirmation card', duration: 0, failed: false }
+    {
+      title: `Execute test case "${cleanStepTitle(specTitle)}" under suite "${currentSuiteTitle || 'QA Suite'}"`,
+      duration: 0,
+      failed: true
+    }
   ];
+}
+
+/**
+ * Extracts all execution artifacts (screenshot, video, trace) for a test scenario.
+ * Searches both Playwright test result attachments and the test-results/ directory.
+ *
+ * @param {object} spec - Playwright spec object.
+ * @param {object} testItem - Playwright test item.
+ * @param {object} lastResult - Latest result record for testItem.
+ * @param {string} scenarioId - Normalized Scenario ID (e.g. "TC-001", "CHAT-002").
+ * @returns {{ screenshotPath: string|null, videoPath: string|null, tracePath: string|null }}
+ */
+function extractTestArtifacts(spec, testItem, lastResult, scenarioId, isFailedTest = false) {
+  let screenshotPath = null;
+  let videoPath = null;
+  let tracePath = null;
+
+  // 1. Check lastResult.attachments belonging to this test execution first
+  if (lastResult.attachments && Array.isArray(lastResult.attachments)) {
+    const pngAttachments = [];
+    for (const a of lastResult.attachments) {
+      if (!a.path || !fs.existsSync(a.path)) continue;
+      const lowerName = (a.name || '').toLowerCase();
+      const lowerType = (a.contentType || '').toLowerCase();
+      const lowerPath = a.path.toLowerCase();
+
+      if (lowerName.includes('screenshot') || lowerType.includes('image/png') || lowerPath.endsWith('.png')) {
+        pngAttachments.push({ name: lowerName, path: a.path, isFailedImg: /test-failed/i.test(lowerPath) || lowerName === 'screenshot' });
+      }
+      if (!videoPath && (lowerName.includes('video') || lowerType.includes('video') || lowerPath.endsWith('.webm') || lowerPath.endsWith('.mp4'))) {
+        videoPath = a.path;
+      }
+      if (!tracePath && (lowerName.includes('trace') || lowerPath.endsWith('trace.zip') || lowerPath.endsWith('.zip'))) {
+        tracePath = a.path;
+      }
+    }
+
+    if (pngAttachments.length > 0) {
+      if (isFailedTest) {
+        const defectTagged = pngAttachments.find(p => /defect|bug|violation|mismatch|policy/i.test(p.name));
+        const failedCapture = pngAttachments.find(p => p.isFailedImg);
+        screenshotPath = (defectTagged || failedCapture || pngAttachments[pngAttachments.length - 1]).path;
+      } else {
+        screenshotPath = pngAttachments[pngAttachments.length - 1].path;
+      }
+    }
+  }
+
+  // 2. Scan test-results directory if any artifact is still missing
+  const testResultsDir = path.join(__dirname, '..', 'test-results');
+  if (fs.existsSync(testResultsDir) && (!screenshotPath || !videoPath || !tracePath)) {
+    try {
+      const specBaseName = spec.file ? path.basename(spec.file, '.spec.ts').toLowerCase().replace(/[^a-z0-9]/g, '') : '';
+      const scenarioClean = (scenarioId || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+      const titleClean = (spec.title || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+      const titleWords = (spec.title || '').toLowerCase().replace(/[^a-z0-9]/g, ' ').split(/\s+/).filter(w => w.length >= 4);
+
+      // Collect subdirectories sorted by last modified descending
+      const dirs = fs.readdirSync(testResultsDir)
+        .map(d => {
+          const full = path.join(testResultsDir, d);
+          try {
+            const stat = fs.statSync(full);
+            return stat.isDirectory() ? { name: d, path: full, mtime: stat.mtimeMs } : null;
+          } catch {
+            return null;
+          }
+        })
+        .filter(Boolean)
+        .sort((a, b) => b.mtime - a.mtime);
+
+      // Score candidates to find the best matching directory
+      let bestDir = null;
+      let highestScore = 0;
+
+      for (const d of dirs) {
+        const dClean = d.name.toLowerCase().replace(/[^a-z0-9]/g, '');
+        let score = 0;
+        if (scenarioClean && dClean.includes(scenarioClean)) score += 60;
+        if (specBaseName && dClean.includes(specBaseName)) score += 25;
+        if (titleClean && (dClean.includes(titleClean.substring(0, 20)) || titleClean.includes(dClean.substring(0, 20)))) score += 20;
+        for (const w of titleWords) {
+          if (dClean.includes(w)) score += 5;
+        }
+
+        if (score > highestScore) {
+          highestScore = score;
+          bestDir = d;
+        }
+      }
+
+      if (bestDir && highestScore > 0) {
+        const files = fs.readdirSync(bestDir.path);
+        if (!screenshotPath) {
+          const failCandidate = path.join(bestDir.path, 'test-failed-1.png');
+          const finishCandidate = path.join(bestDir.path, 'test-finished-1.png');
+          const anyPng = files.find(f => f.endsWith('.png'));
+          if (fs.existsSync(failCandidate)) screenshotPath = failCandidate;
+          else if (fs.existsSync(finishCandidate)) screenshotPath = finishCandidate;
+          else if (anyPng) screenshotPath = path.join(bestDir.path, anyPng);
+        }
+        if (!videoPath) {
+          const webmFile = files.find(f => f.endsWith('.webm') || f.endsWith('.mp4'));
+          if (webmFile) videoPath = path.join(bestDir.path, webmFile);
+        }
+        if (!tracePath) {
+          const zipFile = files.find(f => f.endsWith('trace.zip') || f.endsWith('.zip'));
+          if (zipFile) tracePath = path.join(bestDir.path, zipFile);
+        }
+      }
+    } catch (scanErr) {
+      // Non-fatal scanning fallback
+    }
+  }
+
+  return { screenshotPath, videoPath, tracePath };
 }
 
 /**
@@ -232,7 +458,7 @@ function generateClearReproductionSteps(specTitle, currentSuiteTitle, rawSteps) 
  * @param {object} pwData - Root JSON data from test-results.json.
  * @returns {object} Extracted statistics, suite summaries, spec breakdown list, defect cards, and time metrics.
  */
-function parseTestResults(pwData) {
+function parseTestResults(pwData, isApiReport = false) {
   const testCaseStats = { total: 0, passed: 0, failed: 0, blocked: 0, error: 0, skipped: 0, duration: 0 };
   const stepStats = { total: 0, passed: 0, failed: 0, skipped: 0, duration: 0 };
   const stats = testCaseStats; // Primary executive stats point strictly to Test Case counts
@@ -291,67 +517,32 @@ function parseTestResults(pwData) {
             const lastResult = results[results.length - 1] || {};
             const duration = lastResult.duration || 0;
 
-            // Count execution steps
-            countAllSteps(lastResult.steps || []);
+            // Count execution steps cleanly (real test.step entries only, matching console)
+            const realSteps = extractRealTestSteps(lastResult.steps || []);
+            realSteps.forEach(rs => {
+              stepStats.total++;
+              stepStats.duration += rs.duration || 0;
+              if (rs.failed) stepStats.failed++;
+              else stepStats.passed++;
+            });
 
-            const match = spec.title.match(/\[(TC-[A-Z0-9-]+|SM-[0-9]+|EP-[0-9]+|WA-[0-9]+|CHAT-[0-9]+)\]/i);
-            const scenarioId = match ? match[1] : `TC-${String(testCaseStats.total + 1).padStart(3, '0')}`;
+            const match = spec.title.match(/(?:\[|^|\s)((?:TC|SM|EP|NP|SCHED|ML|WA|CHAT|HMS|ORCH)-[A-Z0-9-]+)(?:\]|:|\s|$)/i);
+            const scenarioId = match ? match[1].toUpperCase() : `TC-${String(testCaseStats.total + 1).padStart(3, '0')}`;
 
-            // Extract screenshot path that strictly belongs to THIS test scenario
-            let screenshotPath = null;
-            if (lastResult.attachments && Array.isArray(lastResult.attachments)) {
-              const ssAttachment = lastResult.attachments.find(a =>
-                (a.name === 'screenshot' || a.name === scenarioId || (a.contentType && a.contentType.includes('image/png'))) &&
-                a.path && fs.existsSync(a.path)
-              );
-              if (ssAttachment) {
-                screenshotPath = ssAttachment.path;
-              }
-            }
+            const isSkipped = testItem.status === 'skipped' || lastResult.status === 'skipped';
+            const hasErrors = !isSkipped && ((lastResult.errors && lastResult.errors.length > 0) || !!lastResult.error || testItem.status === 'unexpected' || lastResult.status === 'failed' || lastResult.status === 'timedOut');
 
-            if (!screenshotPath) {
-              const testResultsDir = path.join(__dirname, '..', 'test-results');
-              if (fs.existsSync(testResultsDir)) {
-                const specBaseName = spec.file ? path.basename(spec.file, '.spec.ts').toLowerCase().replace(/[^a-z0-9]/g, '') : '';
-                const scenarioClean = scenarioId.toLowerCase().replace(/[^a-z0-9]/g, '');
-
-                // Sort directories by last modified time descending so the newest run is preferred
-                const dirs = fs.readdirSync(testResultsDir)
-                  .map(d => ({ name: d, mtime: fs.statSync(path.join(testResultsDir, d)).mtimeMs }))
-                  .sort((a, b) => b.mtime - a.mtime)
-                  .map(d => d.name);
-
-                for (const dir of dirs) {
-                  const dirClean = dir.toLowerCase().replace(/[^a-z0-9]/g, '');
-                  const isMatchingTestDir = (scenarioClean && dirClean.includes(scenarioClean)) ||
-                                            (specBaseName && dirClean.includes(specBaseName));
-                  if (isMatchingTestDir) {
-                    const failCandidate = path.join(testResultsDir, dir, 'test-failed-1.png');
-                    const finishCandidate = path.join(testResultsDir, dir, 'test-finished-1.png');
-                    const pngFiles = fs.readdirSync(path.join(testResultsDir, dir)).filter(f => f.endsWith('.png'));
-                    if (fs.existsSync(failCandidate)) {
-                      screenshotPath = failCandidate;
-                      break;
-                    } else if (pngFiles.length > 0) {
-                      screenshotPath = path.join(testResultsDir, dir, pngFiles[0]);
-                      break;
-                    } else if (fs.existsSync(finishCandidate)) {
-                      screenshotPath = finishCandidate;
-                      break;
-                    }
-                  }
-                }
-              }
-            }
+            // Extract all execution artifacts (screenshot, video, trace) for this test
+            const artifacts = extractTestArtifacts(spec, testItem, lastResult, scenarioId, hasErrors);
+            const screenshotPath = artifacts.screenshotPath;
+            const videoPath = artifacts.videoPath;
+            const tracePath = artifacts.tracePath;
 
             // Test Case Level Accounting
             testCaseStats.total++;
             suiteMap[currentSuiteTitle].total++;
             testCaseStats.duration += duration;
             suiteMap[currentSuiteTitle].duration += duration;
-
-            const isSkipped = testItem.status === 'skipped' || lastResult.status === 'skipped';
-            const hasErrors = (lastResult.errors && lastResult.errors.length > 0) || !!lastResult.error || testItem.status === 'unexpected' || lastResult.status === 'failed' || lastResult.status === 'timedOut';
 
             let status = 'passed';
             if (isSkipped) {
@@ -363,102 +554,133 @@ function parseTestResults(pwData) {
               testCaseStats.passed++;
               suiteMap[currentSuiteTitle].passed++;
             } else {
-              status = 'failed';
               suiteMap[currentSuiteTitle].failed++;
 
-              const errorMsg = (lastResult.error && lastResult.error.message) 
-                ? lastResult.error.message 
+              const errorMsg = (lastResult.error && lastResult.error.message)
+                ? lastResult.error.message
                 : ((lastResult.errors && lastResult.errors[0]?.message) || 'Test assertion or timeout failure');
 
-              let cleanError = errorMsg.split('\n')[0].replace(/\u001b\[\d+m/g, '').trim();
+              const cleanError = errorMsg.split('\n')[0].replace(/\u001b\[\d+m/g, '').trim();
 
-              // Determine Failure Classification (Application Defect vs Automation Error vs Blocked)
+              // Strictly separate Blocked (Env/Network/OTP/Bot-Silence) vs Automation Error (Locator/Timeout) vs Real Application Defect
               let failureClassification = 'Application Defect';
-              if (/TimeoutError|waiting for locator|strict mode violation|Target closed|frame was detached/i.test(errorMsg)) {
-                failureClassification = 'Automation Error';
-                testCaseStats.error++;
-              } else if (/net::|ENOTFOUND|ERR_CONNECTION|502|503|gateway timeout/i.test(errorMsg)) {
-                failureClassification = 'Blocked';
+              if (/EACCES|ENOTFOUND|ECONNREFUSED|ERR_CONNECTION|net::|502|503|gateway timeout|Blocked \(Env\)|BLOCKED_CONFIG|BLOCKED_OTP|Connection lost|unpaired|not paired|QR .* expired|Manual .* OTP|OTP was not entered|SMS OTP must advance|did not reply|Agent reply must not be empty|rate-limit|session cooldown|API host unreachable/i.test(errorMsg)) {
+                failureClassification = 'Blocked (Environment / Network)';
+                status = 'blocked';
                 testCaseStats.blocked++;
+              } else if (/TimeoutError|waiting for locator|strict mode violation|browserType\.launch|Target (?:page, context or browser has been )?closed|frame was detached/i.test(errorMsg)) {
+                failureClassification = 'Automation / Locator Error';
+                status = 'automation_error';
+                testCaseStats.error++;
               } else {
                 failureClassification = 'Application Defect';
+                status = 'defect';
                 testCaseStats.failed++;
               }
 
-              // Retrieve test data from booking.json if available
+              // Retrieve test input and ExpectedResult directly from Excel datasets (strictly isolated API vs Web)
+              const excelMap = loadExcelScenarioMap(isApiReport);
+              const rec = excelMap[scenarioId] || excelMap[scenarioId.replace(/^TC-/, '')] || excelMap[scenarioId.replace(/^TC-(HMS|ORCH|WA)-/, '')] || null;
               let testInput = 'N/A';
-              try {
-                const bData = require('../sample/booking.json');
-                const rec = bData.records?.find(r => r.Scenario === scenarioId);
-                if (rec) {
-                  if (scenarioId.includes('NAME')) testInput = `FullName: "${rec.FullName}"`;
-                  else if (scenarioId.includes('PINCODE')) testInput = `City: "${rec.City}", Pincode: "${rec.Pincode}"`;
-                  else if (scenarioId.includes('PHONE')) testInput = `Mobile: "${rec.MobileNumber}"`;
-                  else if (scenarioId.includes('EMAIL')) testInput = `Email: "${rec.Email}"`;
-                  else if (scenarioId.includes('DOB')) testInput = `DOB: "${rec.DOB}"`;
-                  else testInput = `Mobile: "${rec.MobileNumber}", Name: "${rec.FullName}"`;
+              let expectedResult = (rec && (rec.ExpectedResult || rec.ExpectedResponse || rec.Description || rec.ScenarioName))
+                ? String(rec.ExpectedResult || rec.ExpectedResponse || rec.Description || rec.ScenarioName)
+                : 'The application should behave according to functional specification and pass all assertions.';
+
+              if (rec) {
+                const realUserMsg =
+                  rec.UserMessage && !/^(no chat prompt for ui test|n\/a|none|-)$/i.test(String(rec.UserMessage).trim())
+                    ? String(rec.UserMessage).trim()
+                    : '';
+                const realInbound =
+                  rec.InboundMessage && !/^(n\/a|none|-)$/i.test(String(rec.InboundMessage).trim())
+                    ? String(rec.InboundMessage).trim()
+                    : '';
+                const inputParts = [
+                  rec.PatientType ? `PatientType="${rec.PatientType}"` : '',
+                  rec.FullName ? `Name="${rec.FullName}"` : '',
+                  rec.MobileNumber ? `Mobile="${rec.MobileNumber}"` : '',
+                  rec.CarePackage ? `Package="${rec.CarePackage}"` : '',
+                  rec.AllowedDays ? `AllowedDays="${rec.AllowedDays}"` : '',
+                  rec.ExpectedSlotWindow ? `SlotWindow="${rec.ExpectedSlotWindow}"` : '',
+                  rec.TimeSlot ? `TimeSlot="${rec.TimeSlot}"` : '',
+                  rec.FieldName ? `Field="${rec.FieldName}"` : '',
+                  realUserMsg ? `Msg="${realUserMsg}"` : '',
+                  realInbound ? `Inbound="${realInbound}"` : '',
+                  rec.SamplePayload ? `Payload=${rec.SamplePayload}` : ''
+                ].filter(Boolean);
+                if (inputParts.length > 0) {
+                  testInput = inputParts.join(', ');
+                } else if (rec.RoutePath) {
+                  testInput = `${rec.HttpMethod || 'GET'} ${rec.RoutePath} ${rec.SamplePayload || ''}`.trim();
                 }
-              } catch (e) {}
-
-              let expectedResult = 'The application should enforce input validation rules and reject invalid input or block submission.';
-              let actualResult = cleanError;
-
-              if (scenarioId.includes('NAME-NUM')) {
-                expectedResult = 'Full Name field must reject numeric-only input ("12345") and enforce alphabetic requirement.';
-                actualResult = 'Full Name accepted numeric input "12345" without validation error, aria-invalid, or submission blocking.';
-              } else if (scenarioId.includes('NAME-SYM')) {
-                expectedResult = 'Full Name field must reject special characters ("!@#$%") and enforce alphabetic requirement.';
-                actualResult = 'Full Name accepted special characters "!@#$%" without validation error or input blocking.';
-              } else if (scenarioId.includes('NAME-SPACE')) {
-                expectedResult = 'Full Name field must reject whitespace-only input ("   ") and enforce alphabetic requirement.';
-                actualResult = 'Full Name accepted whitespace-only input without validation error.';
-              } else if (scenarioId.includes('NAME-SINGLE')) {
-                expectedResult = 'Full Name field must enforce minimum length of 2 characters and reject single character "a".';
-                actualResult = 'Full Name accepted single character "a" without minimum-length validation error.';
-              } else if (scenarioId.includes('PINCODE') && !scenarioId.includes('MISMATCH') && !scenarioId.includes('NONEXIST')) {
-                expectedResult = 'Pincode field must enforce 6-digit numeric requirement and reject "1234".';
-                actualResult = 'Pincode accepted "1234" without 6-digit format validation or submission blocking.';
               }
 
+              const actualResult = cleanError;
+
               let area = 'Web Application';
-              let subModule = currentSuiteTitle;
-              if (currentSuiteTitle.includes('WhatsApp') || currentSuiteTitle.includes('Chatbot')) {
+              const subModule = currentSuiteTitle;
+              if (currentSuiteTitle.includes('WhatsApp') || currentSuiteTitle.includes('Chatbot') || currentSuiteTitle.includes('Asha')) {
                 area = 'Omnichannel & AI Virtual Assistant';
+              } else if (currentSuiteTitle.toLowerCase().includes('api')) {
+                area = 'Backend REST & AI Orchestration APIs';
               }
 
               defects.push({
                 bugId: `BUG-${String(bugCounter++).padStart(3, '0')}`,
                 testCaseId: scenarioId,
                 area,
-                module: 'Appointment Booking',
+                module: area,
                 subModule,
                 suite: currentSuiteTitle,
                 feature: spec.title,
                 testInput,
                 failureClassification,
-                priority: failureClassification === 'Application Defect' ? 'P2 - High' : 'P1 - Immediate',
-                severity: failureClassification === 'Application Defect' ? 'High' : 'Critical',
-                status: 'Open Defect',
+                priority: failureClassification === 'Application Defect' ? 'P2 - High' : 'P1 - Review',
+                severity: failureClassification === 'Application Defect' ? 'High' : 'Medium',
+                status: failureClassification === 'Application Defect' ? 'Open Defect' : failureClassification,
                 reportedDate: formatDateTimeIST(new Date()),
-                assignedTo: 'Development Team',
+                assignedTo: failureClassification === 'Application Defect' ? 'Development Team' : 'QA / DevOps Team',
                 title: spec.title,
                 issueDescription: `${scenarioId}: ${cleanError}`,
                 fullError: errorMsg.replace(/\u001b\[\d+m/g, ''),
                 expectedResult,
                 actualResult,
                 duration: formatDuration(duration),
-                steps: generateClearReproductionSteps(spec.title, currentSuiteTitle, []),
-                screenshotPath: screenshotPath
+                steps: generateClearReproductionSteps(spec.title, currentSuiteTitle, realSteps),
+                screenshotPath: screenshotPath,
+                videoPath: videoPath,
+                tracePath: tracePath
               });
             }
+
+            const stdoutText = Array.isArray(lastResult.stdout)
+              ? lastResult.stdout.map(x => (typeof x === 'string' ? x : (x && x.text ? x.text : ''))).join('\n')
+              : '';
+            const reqMatch = stdoutText.match(/API REQUEST ➔ \[(GET|POST|PUT|PATCH|DELETE|HEAD)\]\s+([^\r\n]+)/);
+            const resMatch = stdoutText.match(/API RESPONSE ➔ (\d{3}) \((\d+)ms\)/);
+            const expMatch = stdoutText.match(/Expected Status:\s*([^\r\n|]+)/);
+            const errMsgLine = hasErrors
+              ? ((lastResult.error && lastResult.error.message)
+                ? lastResult.error.message.split('\n')[0].replace(/\u001b\[\d+m/g, '').trim()
+                : ((lastResult.errors && lastResult.errors[0]?.message) || 'Failed').split('\n')[0])
+              : '';
 
             const testObj = {
               suite: currentSuiteTitle,
               scenarioId,
               title: spec.title,
               status,
+              startTimeMs: lastResult.startTime ? new Date(lastResult.startTime).getTime() : 0,
               duration: formatDuration(duration),
-              durationMs: duration
+              durationMs: duration,
+              httpMethod: reqMatch ? reqMatch[1] : '',
+              endpointUrl: reqMatch ? reqMatch[2].trim() : '',
+              expectedStatus: expMatch ? expMatch[1].trim() : '',
+              actualStatus: resMatch ? resMatch[1] : '',
+              errorMessage: errMsgLine,
+              screenshotPath: screenshotPath,
+              videoPath: videoPath,
+              tracePath: tracePath
             };
 
             testList.push(testObj);
@@ -477,7 +699,9 @@ function parseTestResults(pwData) {
     pwData.suites.forEach(s => traverseSuite(s));
   }
 
-  const suiteSummaries = Object.values(suiteMap);
+  testList.sort((a, b) => (a.startTimeMs || 0) - (b.startTimeMs || 0));
+  const suiteSummaries = Object.values(suiteMap).filter(s => s.total > 0);
+  suiteSummaries.forEach(s => s.tests.sort((a, b) => (a.startTimeMs || 0) - (b.startTimeMs || 0)));
   const timeMetrics = {
     startTime: startTime.toISOString(),
     endTime: endTime.toISOString(),
@@ -504,6 +728,8 @@ async function generateWordDefectDocument(stats, testList, defects, suiteSummari
   const buildName = process.env.BUILD_NAME || (process.env.BUILD_NUMBER ? `Build ${process.env.BUILD_NUMBER}` : 'Build 8');
   const reportDateStr = timeMetrics?.startTimeFormatted || formatDateTimeIST(new Date());
 
+  const totalNonPass = stats.failed + stats.error + stats.blocked;
+  const passRateStr = stats.total > 0 ? ((stats.passed / stats.total) * 100).toFixed(1) : '100.0';
   const docChildren = [];
 
   // -------------------------------------------------------------
@@ -532,7 +758,7 @@ async function generateWordDefectDocument(stats, testList, defects, suiteSummari
     }),
     new Paragraph({
       children: [
-        new TextRun({ text: "Smoke • New Patient (24 Distinct Scenarios) • Existing Patient • WhatsApp • Asha AI Chatbot", size: 21, font: 'Cambria', color: '595959' })
+        new TextRun({ text: "Web Booking Portal • New Patient • Existing Patient • Scheduling • WhatsApp • Asha AI Chatbot", size: 21, font: 'Cambria', color: '595959' })
       ],
       alignment: AlignmentType.CENTER,
       spacing: { before: 50, after: 100 }
@@ -546,7 +772,7 @@ async function generateWordDefectDocument(stats, testList, defects, suiteSummari
     }),
     new Paragraph({
       children: [
-        new TextRun({ text: `Total Test Cases: ${testList.length} | Passed: ${stats.passed} | Defects: ${stats.failed} | Pass Rate: ${stats.total > 0 ? ((stats.passed / stats.total) * 100).toFixed(1) : 100}%`, size: 19, font: 'Cambria', color: '595959' })
+        new TextRun({ text: `Total Test Cases: ${testList.length} | Passed: ${stats.passed} | Failed: ${totalNonPass} (App Defects: ${stats.failed}, Auto Errors: ${stats.error}, Blocked: ${stats.blocked}) | Skipped: ${stats.skipped} | Pass Rate: ${passRateStr}%`, size: 19, font: 'Cambria', color: '595959' })
       ],
       alignment: AlignmentType.CENTER,
       spacing: { before: 0, after: 400 }
@@ -640,8 +866,8 @@ async function generateWordDefectDocument(stats, testList, defects, suiteSummari
         new TableCell({ margins: cellMargins, children: [new Paragraph({ children: [new TextRun({ text: "Total Execution Aggregate", bold: true, font: 'Cambria', size: 20 })] })] }),
         new TableCell({ margins: cellMargins, children: [new Paragraph({ children: [new TextRun({ text: String(testList.length), bold: true, font: 'Cambria', size: 20 })] })] }),
         new TableCell({ margins: cellMargins, children: [new Paragraph({ children: [new TextRun({ text: String(stats.passed), bold: true, font: 'Cambria', size: 20, color: '008000' })] })] }),
-        new TableCell({ margins: cellMargins, children: [new Paragraph({ children: [new TextRun({ text: String(stats.failed), bold: true, font: 'Cambria', size: 20, color: stats.failed > 0 ? 'C00000' : '000000' })] })] }),
-        new TableCell({ margins: cellMargins, children: [new Paragraph({ children: [new TextRun({ text: `${stats.total > 0 ? ((stats.passed / stats.total) * 100).toFixed(1) : 100}%`, bold: true, font: 'Cambria', size: 20 })] })] })
+        new TableCell({ margins: cellMargins, children: [new Paragraph({ children: [new TextRun({ text: String(totalNonPass), bold: true, font: 'Cambria', size: 20, color: totalNonPass > 0 ? 'C00000' : '000000' })] })] }),
+        new TableCell({ margins: cellMargins, children: [new Paragraph({ children: [new TextRun({ text: `${passRateStr}%`, bold: true, font: 'Cambria', size: 20 })] })] })
       ]
     })
   );
@@ -681,19 +907,19 @@ async function generateWordDefectDocument(stats, testList, defects, suiteSummari
     new TableRow({
       children: [
         new TableCell({
-          width: { size: 7, type: WidthType.PERCENTAGE },
+          width: { size: 5, type: WidthType.PERCENTAGE },
           shading: { fill: "1B365D" },
           margins: cellMargins,
           children: [new Paragraph({ children: [new TextRun({ text: "#", bold: true, color: "FFFFFF", font: 'Cambria', size: 20 })] })]
         }),
         new TableCell({
-          width: { size: 25, type: WidthType.PERCENTAGE },
+          width: { size: 20, type: WidthType.PERCENTAGE },
           shading: { fill: "1B365D" },
           margins: cellMargins,
           children: [new Paragraph({ children: [new TextRun({ text: "Scenario ID", bold: true, color: "FFFFFF", font: 'Cambria', size: 20 })] })]
         }),
         new TableCell({
-          width: { size: 45, type: WidthType.PERCENTAGE },
+          width: { size: 40, type: WidthType.PERCENTAGE },
           shading: { fill: "1B365D" },
           margins: cellMargins,
           children: [new Paragraph({ children: [new TextRun({ text: "Test Case Title / Flow", bold: true, color: "FFFFFF", font: 'Cambria', size: 20 })] })]
@@ -705,10 +931,16 @@ async function generateWordDefectDocument(stats, testList, defects, suiteSummari
           children: [new Paragraph({ children: [new TextRun({ text: "Duration", bold: true, color: "FFFFFF", font: 'Cambria', size: 20 })] })]
         }),
         new TableCell({
-          width: { size: 12, type: WidthType.PERCENTAGE },
+          width: { size: 10, type: WidthType.PERCENTAGE },
           shading: { fill: "1B365D" },
           margins: cellMargins,
           children: [new Paragraph({ children: [new TextRun({ text: "Status", bold: true, color: "FFFFFF", font: 'Cambria', size: 20 })] })]
+        }),
+        new TableCell({
+          width: { size: 14, type: WidthType.PERCENTAGE },
+          shading: { fill: "1B365D" },
+          margins: cellMargins,
+          children: [new Paragraph({ children: [new TextRun({ text: "Evidence", bold: true, color: "FFFFFF", font: 'Cambria', size: 20 })] })]
         })
       ]
     })
@@ -716,9 +948,32 @@ async function generateWordDefectDocument(stats, testList, defects, suiteSummari
 
   testList.forEach((t, tIdx) => {
     const isPass = t.status === 'passed';
-    const statusText = isPass ? "PASS" : "DEFECT";
-    const statusColor = isPass ? "008000" : "C00000";
+    const statusText =
+      isPass
+        ? 'PASS'
+        : t.status === 'skipped'
+          ? 'SKIPPED'
+          : t.status === 'automation_error'
+            ? 'AUTO ERROR'
+            : t.status === 'blocked'
+              ? 'BLOCKED'
+              : 'DEFECT';
+    const statusColor =
+      isPass
+        ? '008000'
+        : t.status === 'skipped'
+          ? '64748B'
+          : t.status === 'automation_error'
+            ? '1D4ED8'
+            : t.status === 'blocked'
+              ? 'B45309'
+              : 'C00000';
     const scenarioIdText = t.scenarioId || `TC-${String(tIdx + 1).padStart(3, '0')}`;
+    const evidenceItems = [];
+    if (t.screenshotPath) evidenceItems.push("SS");
+    if (t.videoPath) evidenceItems.push("Video");
+    if (t.tracePath) evidenceItems.push("Trace");
+    const evidenceText = evidenceItems.length > 0 ? evidenceItems.join(" | ") : "—";
 
     testCaseTableRows.push(
       new TableRow({
@@ -727,7 +982,8 @@ async function generateWordDefectDocument(stats, testList, defects, suiteSummari
           new TableCell({ margins: cellMargins, children: [new Paragraph({ children: [new TextRun({ text: scenarioIdText, font: 'Cambria', size: 19, bold: true })] })] }),
           new TableCell({ margins: cellMargins, children: [new Paragraph({ children: [new TextRun({ text: t.title, font: 'Cambria', size: 19 })] })] }),
           new TableCell({ margins: cellMargins, children: [new Paragraph({ children: [new TextRun({ text: t.duration, font: 'Cambria', size: 19 })] })] }),
-          new TableCell({ margins: cellMargins, children: [new Paragraph({ children: [new TextRun({ text: statusText, font: 'Cambria', size: 19, bold: true, color: statusColor })] })] })
+          new TableCell({ margins: cellMargins, children: [new Paragraph({ children: [new TextRun({ text: statusText, font: 'Cambria', size: 19, bold: true, color: statusColor })] })] }),
+          new TableCell({ margins: cellMargins, children: [new Paragraph({ children: [new TextRun({ text: evidenceText, font: 'Cambria', size: 18, color: '595959' })] })] })
         ]
       })
     );
@@ -1032,15 +1288,50 @@ async function generateWordDefectDocument(stats, testList, defects, suiteSummari
         })
       );
 
+      // Complete Evidence Section in Word (SS, Video, Trace)
+      docChildren.push(
+        new Paragraph({
+          children: [
+            new TextRun({ text: "Testing Evidence (Failure Screenshot, Video & Trace)", bold: true, size: 22, font: 'Cambria', color: '1F4E78' })
+          ],
+          spacing: { before: 140, after: 60 }
+        })
+      );
+
+      if (d.videoPath && fs.existsSync(d.videoPath)) {
+        docChildren.push(
+          new Paragraph({
+            children: [
+              new TextRun({ text: "🎬 Execution Video: ", bold: true, font: 'Cambria', size: 20 }),
+              new TextRun({ text: d.videoPath, font: 'Cambria', size: 19, color: '1F4E78' })
+            ],
+            spacing: { before: 30, after: 30 }
+          })
+        );
+      }
+
+      if (d.tracePath && fs.existsSync(d.tracePath)) {
+        docChildren.push(
+          new Paragraph({
+            children: [
+              new TextRun({ text: "🔍 Playwright Trace: ", bold: true, font: 'Cambria', size: 20 }),
+              new TextRun({ text: d.tracePath, font: 'Cambria', size: 19, color: '1F4E78' }),
+              new TextRun({ text: `  [Terminal Command: npx playwright show-trace "${d.tracePath}"]`, italic: true, font: 'Cambria', size: 18, color: '595959' })
+            ],
+            spacing: { before: 30, after: 60 }
+          })
+        );
+      }
+
       if (d.screenshotPath && fs.existsSync(d.screenshotPath)) {
         try {
           const imgBuffer = fs.readFileSync(d.screenshotPath);
           docChildren.push(
             new Paragraph({
               children: [
-                new TextRun({ text: "Testing Evidence (Failure Screenshot SS)", bold: true, size: 22, font: 'Cambria', color: '1F4E78' })
+                new TextRun({ text: "📸 High-Resolution Visual Artifact (SS):", bold: true, font: 'Cambria', size: 20, color: '1F4E78' })
               ],
-              spacing: { before: 120, after: 80 }
+              spacing: { before: 60, after: 40 }
             }),
             new Paragraph({
               children: [
@@ -1116,17 +1407,20 @@ async function generateWordDefectDocument(stats, testList, defects, suiteSummari
  * @param {object} timeMetrics - Formatted IST execution time metrics.
  * @returns {string} Fully styled HTML email string.
  */
-function buildHtmlEmail(stats, testList, defects, suiteSummaries, timeMetrics) {
+function buildHtmlEmail(stats, testList, defects, suiteSummaries, timeMetrics, isApiRun = false) {
   const passRate = stats.total > 0 ? ((stats.passed / stats.total) * 100).toFixed(1) : '100.0';
-  const isAllPassed = stats.failed === 0 && stats.total > 0;
+  const totalNonPass = stats.failed + stats.error + stats.blocked;
+  const isAllPassed = totalNonPass === 0 && stats.total > 0;
   const buildName = process.env.BUILD_NAME || (process.env.BUILD_NUMBER ? `Build ${process.env.BUILD_NUMBER}` : 'Build 8');
-  const docxFileName = `${buildName.replace(/\s+/g, '_')}_Booking.docx`;
+  const docxFileName = `${buildName.replace(/\s+/g, '_')}_${isApiRun ? 'API_Report' : 'Booking'}.docx`;
 
   const statusBg = isAllPassed ? '#ECFDF5' : '#FEF2F2';
   const statusBorder = isAllPassed ? '#10B981' : '#EF4444';
   const statusColor = isAllPassed ? '#065F46' : '#991B1B';
   const statusIcon = isAllPassed ? '✅' : '⚠️';
-  const statusHeading = isAllPassed ? 'All Automated Test Scenarios Passed' : `${stats.failed} Test Scenario(s) Encountered Regressions`;
+  const statusHeading = isAllPassed
+    ? 'All Automated Test Scenarios Passed'
+    : `${stats.failed} App Defect(s), ${stats.error} Auto Error(s), ${stats.blocked} Blocked`;
   const executedSuiteNames = (suiteSummaries || []).map(s => s.name).join(', ') || 'E2E Suites';
   const statusSubtext = isAllPassed
     ? `100% of executed test workflows (${testList.length} scenario(s) across ${executedSuiteNames}) verified successfully.`
@@ -1177,16 +1471,33 @@ function buildHtmlEmail(stats, testList, defects, suiteSummaries, timeMetrics) {
   }).join('');
 
   // -------------------------------------------------------------
-  // TEST SCENARIOS TABLE ROWS
+  // TEST SCENARIOS TABLE ROWS (WITH COMPLETE EVIDENCE PILLS)
   // -------------------------------------------------------------
   const testRowsHtml = testList.map((t, idx) => {
     const isPass = t.status === 'passed';
     const isSkip = t.status === 'skipped';
-    const badgeBg = isPass ? '#DEF7EC' : isSkip ? '#FEF08A' : '#FDE8E8';
-    const badgeColor = isPass ? '#03543F' : isSkip ? '#713F12' : '#9B1C1C';
-    const badgeIcon = isPass ? '✓ PASS' : isSkip ? '○ SKIP' : '✕ FAIL';
+    const isAutoErr = t.status === 'automation_error';
+    const isBlocked = t.status === 'blocked';
+    const badgeBg = isPass ? '#DEF7EC' : isSkip ? '#F1F5F9' : isAutoErr ? '#DBEAFE' : isBlocked ? '#FEF3C7' : '#FDE8E8';
+    const badgeColor = isPass ? '#03543F' : isSkip ? '#475569' : isAutoErr ? '#1E40AF' : isBlocked ? '#92400E' : '#9B1C1C';
+    const badgeIcon = isPass ? '✓ PASS' : isSkip ? '○ SKIP' : isAutoErr ? '⚙️ AUTO ERR' : isBlocked ? '🚧 BLOCKED' : '🐞 DEFECT';
     const rowBg = idx % 2 === 0 ? '#FFFFFF' : '#F9FAFB';
     const suiteBadge = getSuiteBadgeStyle(t.suite);
+
+    let evidenceBadges = [];
+    if (t.screenshotPath && fs.existsSync(t.screenshotPath)) {
+      const normPath = t.screenshotPath.replace(/\\/g, '/');
+      evidenceBadges.push(`<a href="file:///${normPath}" target="_blank" title="View Screenshot: ${normPath}" style="text-decoration: none; display: inline-block; padding: 2px 7px; margin: 1px 2px; border-radius: 4px; font-size: 11px; font-weight: 700; background-color: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE;">📸 SS</a>`);
+    }
+    if (t.videoPath && fs.existsSync(t.videoPath)) {
+      const normPath = t.videoPath.replace(/\\/g, '/');
+      evidenceBadges.push(`<a href="file:///${normPath}" target="_blank" title="Watch Video: ${normPath}" style="text-decoration: none; display: inline-block; padding: 2px 7px; margin: 1px 2px; border-radius: 4px; font-size: 11px; font-weight: 700; background-color: #FDF2F8; color: #BE185D; border: 1px solid #FBCFE8;">🎬 Video</a>`);
+    }
+    if (t.tracePath && fs.existsSync(t.tracePath)) {
+      const normPath = t.tracePath.replace(/\\/g, '/');
+      evidenceBadges.push(`<a href="file:///${normPath}" target="_blank" title="Playwright Trace: ${normPath}&#10;Terminal: npx playwright show-trace &quot;${normPath}&quot;" style="text-decoration: none; display: inline-block; padding: 2px 7px; margin: 1px 2px; border-radius: 4px; font-size: 11px; font-weight: 700; background-color: #F5F3FF; color: #6D28D9; border: 1px solid #DDD6FE;">🔍 Trace</a>`);
+    }
+    const evidenceHtml = evidenceBadges.length > 0 ? evidenceBadges.join('') : '<span style="color: #9CA3AF; font-size: 11px;">—</span>';
 
     return `
       <tr style="background-color: ${rowBg}; border-bottom: 1px solid #E5E7EB;">
@@ -1211,6 +1522,9 @@ function buildHtmlEmail(stats, testList, defects, suiteSummaries, timeMetrics) {
           <span style="display: inline-block; padding: 3px 8px; font-size: 11px; font-weight: 700; border-radius: 9999px; background-color: ${badgeBg}; color: ${badgeColor};">
             ${badgeIcon}
           </span>
+        </td>
+        <td style="padding: 9px 10px; text-align: center; white-space: nowrap;">
+          ${evidenceHtml}
         </td>
       </tr>
     `;
@@ -1312,14 +1626,37 @@ function buildHtmlEmail(stats, testList, defects, suiteSummaries, timeMetrics) {
                 </tr>
               </table>
 
-              ${d.screenshotPath ? `
-                <div style="margin-top: 14px; border-top: 1px dashed #CBD5E1; padding-top: 12px;">
-                  <strong style="color: #1F4E78; font-size: 13px; display: block; margin-bottom: 8px;">📸 Testing Evidence (Failure Screenshot SS):</strong>
+              <div style="margin-top: 14px; border-top: 1px dashed #CBD5E1; padding-top: 14px;">
+                <strong style="color: #1F4E78; font-size: 13px; display: block; margin-bottom: 8px;">🎯 Complete Testing Evidence (SS / Video / Trace):</strong>
+                
+                <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom: 12px; font-size: 12px; background-color: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 6px; padding: 10px;">
+                  ${d.screenshotPath ? `
+                    <tr>
+                      <td style="padding: 4px 8px; width: 28%; font-weight: bold; color: #1E293B; vertical-align: top;">📸 Failure Screenshot (SS):</td>
+                      <td style="padding: 4px 8px;"><a href="file:///${d.screenshotPath.replace(/\\/g, '/')}" target="_blank" style="color: #1D4ED8; font-weight: 600; text-decoration: underline;">${path.basename(d.screenshotPath)}</a> <span style="color: #64748B; font-size: 11px;">(${d.screenshotPath.replace(/\\/g, '/')})</span></td>
+                    </tr>
+                  ` : ''}
+                  ${d.videoPath ? `
+                    <tr>
+                      <td style="padding: 4px 8px; font-weight: bold; color: #1E293B; vertical-align: top;">🎬 Execution Video:</td>
+                      <td style="padding: 4px 8px;"><a href="file:///${d.videoPath.replace(/\\/g, '/')}" target="_blank" style="color: #BE185D; font-weight: 600; text-decoration: underline;">${path.basename(d.videoPath)}</a> <span style="color: #64748B; font-size: 11px;">(${d.videoPath.replace(/\\/g, '/')})</span></td>
+                    </tr>
+                  ` : ''}
+                  ${d.tracePath ? `
+                    <tr>
+                      <td style="padding: 4px 8px; font-weight: bold; color: #1E293B; vertical-align: top;">🔍 Playwright Trace:</td>
+                      <td style="padding: 4px 8px;"><a href="file:///${d.tracePath.replace(/\\/g, '/')}" target="_blank" style="color: #6D28D9; font-weight: 600; text-decoration: underline;">${path.basename(d.tracePath)}</a> &nbsp;|&nbsp; <em>Run in terminal:</em> <code style="background-color: #EEF2F6; padding: 2px 6px; border-radius: 4px; font-size: 11px;">npx playwright show-trace "${d.tracePath.replace(/\\/g, '/')}"</code></td>
+                    </tr>
+                  ` : ''}
+                </table>
+
+                ${d.screenshotPath && fs.existsSync(d.screenshotPath) ? `
                   <div style="text-align: center; background-color: #0F172A; padding: 10px; border-radius: 6px;">
+                    <div style="color: #94A3B8; font-size: 11px; margin-bottom: 6px; text-align: left;">📸 High-Resolution Failure Screenshot:</div>
                     <img src="cid:defect_ss_${idx + 1}" alt="${d.bugId} Failure Screenshot" style="max-width: 100%; height: auto; border-radius: 4px; display: block; margin: 0 auto;" />
                   </div>
-                </div>
-              ` : ''}
+                ` : ''}
+              </div>
 
             </div>
           </div>
@@ -1353,13 +1690,13 @@ function buildHtmlEmail(stats, testList, defects, suiteSummaries, timeMetrics) {
               </td>
               <td style="vertical-align: middle;">
                 <div style="display: inline-block; background-color: #2563EB; padding: 3px 10px; border-radius: 12px; font-size: 10px; font-weight: bold; color: #FFFFFF; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px;">
-                  Clinical Appointment Booking Platform • ${buildName}
+                  ${isApiRun ? 'Enterprise Backend API, Portal & AI Platform' : 'Clinical Appointment Booking Platform'} • ${buildName}
                 </div>
                 <h1 style="margin: 2px 0 0 0; font-size: 22px; font-weight: 800; color: #FFFFFF; font-family: Cambria, Arial, sans-serif;">
-                  AWH Hospital — QA Automation Execution Report
+                  AWH Hospital — ${isApiRun ? 'API Automation' : 'QA Automation'} Execution Report
                 </h1>
                 <p style="margin: 4px 0 0 0; font-size: 13px; color: #BFDBFE; font-family: Cambria, Arial, sans-serif;">
-                  Smoke • New Patient • Existing Patient • WhatsApp • Asha AI Chatbot
+                  ${isApiRun ? 'Health & Auth • Portal Public API • HMS Core & Governance • WhatsApp Cloud • ORCH AI & Voice' : 'Smoke • New Patient • Existing Patient • WhatsApp • Asha AI Chatbot'}
                 </p>
               </td>
             </tr>
@@ -1407,8 +1744,9 @@ function buildHtmlEmail(stats, testList, defects, suiteSummaries, timeMetrics) {
             <div style="font-size: 24px; font-weight: 800; color: #059669; margin-top: 4px;">${stats.passed}</div>
           </td>
           <td width="25%" align="center" bgcolor="#FEF2F2" style="background-color: #FEF2F2; border: 1px solid #FECACA; border-radius: 8px; padding: 12px 8px; text-align: center;">
-            <div style="font-size: 11px; font-weight: bold; color: #991B1B; text-transform: uppercase;">DEFECTS / FAILED</div>
-            <div style="font-size: 24px; font-weight: 800; color: #DC2626; margin-top: 4px;">${stats.failed}</div>
+            <div style="font-size: 11px; font-weight: bold; color: #991B1B; text-transform: uppercase;">FAILED TOTAL</div>
+            <div style="font-size: 24px; font-weight: 800; color: #DC2626; margin-top: 4px;">${totalNonPass}</div>
+            <div style="font-size: 10px; color: #991B1B; margin-top: 2px;">${stats.failed} Defect · ${stats.error} Auto · ${stats.blocked} Blocked</div>
           </td>
           <td width="25%" align="center" bgcolor="#FFFBEB" style="background-color: #FFFBEB; border: 1px solid #FDE68A; border-radius: 8px; padding: 12px 8px; text-align: center;">
             <div style="font-size: 11px; font-weight: bold; color: #92400E; text-transform: uppercase;">SKIPPED</div>
@@ -1473,6 +1811,7 @@ function buildHtmlEmail(stats, testList, defects, suiteSummaries, timeMetrics) {
                 <th style="padding: 10px 12px; font-size: 12px; font-weight: bold; color: #4B5563;">Suite</th>
                 <th style="padding: 10px 12px; font-size: 12px; font-weight: bold; color: #4B5563; text-align: center;">Duration</th>
                 <th style="padding: 10px 12px; font-size: 12px; font-weight: bold; color: #4B5563; text-align: center;">Status</th>
+                <th style="padding: 10px 12px; font-size: 12px; font-weight: bold; color: #4B5563; text-align: center;">Evidence (SS / Video / Trace)</th>
               </tr>
             </thead>
             <tbody>
@@ -1501,14 +1840,31 @@ function buildHtmlEmail(stats, testList, defects, suiteSummaries, timeMetrics) {
 /**
  * Compiles and dispatches the post-execution email report.
  */
-async function sendEmailReport() {
-  const jsonPath = path.join(__dirname, '..', 'test-results.json');
+async function sendEmailReport(preferredJsonPath) {
+  const candidatePaths = [
+    preferredJsonPath,
+    path.join(__dirname, '..', 'test-results.json'),
+    path.join(__dirname, '..', 'test-results-web.json'),
+    path.join(__dirname, '..', 'test-results-api.json')
+  ].filter(Boolean);
+  let jsonPath = null;
   for (let i = 0; i < 25; i++) {
-    if (fs.existsSync(jsonPath)) break;
+    if (preferredJsonPath && fs.existsSync(preferredJsonPath)) {
+      jsonPath = preferredJsonPath;
+      break;
+    }
+    const existing = candidatePaths
+      .filter(p => fs.existsSync(p))
+      .map(p => ({ p, mtime: fs.statSync(p).mtimeMs }))
+      .sort((a, b) => b.mtime - a.mtime);
+    if (existing.length > 0) {
+      jsonPath = existing[0].p;
+      break;
+    }
     await new Promise(r => setTimeout(r, 200));
   }
-  if (!fs.existsSync(jsonPath)) {
-    console.warn(`[send-email-report] No test-results.json found at ${jsonPath}. Skipping report.`);
+  if (!jsonPath) {
+    console.warn(`[send-email-report] No test-results.json found. Skipping report.`);
     return false;
   }
 
@@ -1516,46 +1872,172 @@ async function sendEmailReport() {
   try {
     pwData = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));
   } catch (err) {
-    console.error(`❌ Failed to parse test-results.json: ${err.message}`);
+    console.error(`❌ Failed to parse test results JSON: ${err.message}`);
     return false;
   }
 
-  const { stats, testList, defects, suiteSummaries, timeMetrics } = parseTestResults(pwData);
+  const isApiRun = path.basename(jsonPath).toLowerCase().includes('api') ||
+    JSON.stringify(pwData?.config || '').toLowerCase().includes('api');
+  const { stats, testList, defects, suiteSummaries, timeMetrics } = parseTestResults(pwData, isApiRun);
   const passRate = stats.total > 0 ? ((stats.passed / stats.total) * 100).toFixed(1) : '100.0';
-  const htmlBody = buildHtmlEmail(stats, testList, defects, suiteSummaries, timeMetrics);
+  const htmlBody = buildHtmlEmail(stats, testList, defects, suiteSummaries, timeMetrics, isApiRun);
 
-  // 1. Ensure output directory exists
+  // 1. Ensure output and runs directory exist strictly inside output/
   const outputDir = path.join(__dirname, '..', 'output');
+  const runsDir = path.join(outputDir, 'runs');
   if (!fs.existsSync(outputDir)) {
     try {
       fs.mkdirSync(outputDir, { recursive: true });
     } catch (e) {}
   }
+  if (!fs.existsSync(runsDir)) {
+    try {
+      fs.mkdirSync(runsDir, { recursive: true });
+    } catch (e) {}
+  }
 
-  // 2. Save local HTML Report to root and output/ folder
+  // Generate ISO-friendly timestamp for versioned archive (e.g., 2026-11-16_12-15-30)
+  const now = new Date();
+  const pad = n => String(n).padStart(2, '0');
+  const runTimestamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}-${pad(now.getMinutes())}-${pad(now.getSeconds())}`;
+
+  // 2. Save latest HTML Report strictly into output/ and preserve timestamped run copy in output/runs/ (API isolated from Web)
+  const htmlBase = isApiRun ? 'api-report-summary' : 'test-report-summary';
+  const latestHtmlPath = path.join(outputDir, `${htmlBase}.html`);
+  const archiveHtmlPath = path.join(runsDir, `${htmlBase}_${runTimestamp}.html`);
   try {
-    const localHtmlPath = path.join(__dirname, '..', 'test-report-summary.html');
-    const outputHtmlPath = path.join(outputDir, 'test-report-summary.html');
-    fs.writeFileSync(localHtmlPath, htmlBody, 'utf8');
-    fs.writeFileSync(outputHtmlPath, htmlBody, 'utf8');
-    console.log(`📊 Generated Local HTML Test Execution Report (${outputHtmlPath}).`);
+    fs.writeFileSync(latestHtmlPath, htmlBody, 'utf8');
+    fs.writeFileSync(archiveHtmlPath, htmlBody, 'utf8');
+    console.log(`📊 Generated Latest HTML Test Report: ${latestHtmlPath}`);
+    console.log(`📁 Preserved Run Archive HTML Report: ${archiveHtmlPath}`);
   } catch (htmlErr) {
     console.warn(`⚠️ Could not save local HTML report: ${htmlErr.message}`);
   }
 
-  // 3. Generate Microsoft Word (.docx) Defect Document in root and output/ folder
+  // 3. Generate Microsoft Word (.docx) Defect Document strictly into output/ and preserve timestamped run copy in output/runs/
   let wordDocBuffer = null;
   const buildName = process.env.BUILD_NAME || (process.env.BUILD_NUMBER ? `Build ${process.env.BUILD_NUMBER}` : 'Build 8');
-  const docxFileName = `${buildName.replace(/\s+/g, '_')}_Booking.docx`;
+  const docxBaseName = `${buildName.replace(/\s+/g, '_')}_${isApiRun ? 'API_Report' : 'Booking'}`;
+  const docxFileName = `${docxBaseName}.docx`;
+  const latestDocxPath = path.join(outputDir, `${docxBaseName}.docx`);
+  const archiveDocxPath = path.join(runsDir, `${docxBaseName}_${runTimestamp}.docx`);
   try {
     wordDocBuffer = await generateWordDefectDocument(stats, testList, defects, suiteSummaries, timeMetrics);
-    const localDocxPath = path.join(__dirname, '..', docxFileName);
-    const outputDocxPath = path.join(outputDir, docxFileName);
-    fs.writeFileSync(localDocxPath, wordDocBuffer);
-    fs.writeFileSync(outputDocxPath, wordDocBuffer);
-    console.log(`📄 Generated Corporate Microsoft Word Defect Document (${outputDocxPath}).`);
+    fs.writeFileSync(latestDocxPath, wordDocBuffer);
+    fs.writeFileSync(archiveDocxPath, wordDocBuffer);
+    console.log(`📄 Generated Latest Microsoft Word Defect Document: ${latestDocxPath}`);
+    console.log(`📁 Preserved Run Archive Word Document: ${archiveDocxPath}`);
   } catch (docErr) {
     console.warn(`⚠️ Failed to generate Word document: ${docErr.message}`);
+  }
+
+  // 3b. Generate Actual Excel Execution Report strictly for API runs
+  if (isApiRun) {
+    try {
+      const wb = XLSX.utils.book_new();
+      const summarySheetData = [
+        { Metric: 'Build Name', Value: buildName },
+        { Metric: 'Execution Timestamp (IST)', Value: formatDateTimeIST(new Date()) },
+        { Metric: 'Start Time (ISO)', Value: timeMetrics.startTime },
+        { Metric: 'End Time (ISO)', Value: timeMetrics.endTime },
+        { Metric: 'Total Duration', Value: formatDuration(stats.duration) },
+        { Metric: 'Total Executed Scenarios', Value: stats.total },
+        { Metric: 'Passed', Value: stats.passed },
+        { Metric: 'Failed (Defects)', Value: stats.failed },
+        { Metric: 'Blocked (Env / Auth / Host)', Value: stats.blocked },
+        { Metric: 'Skipped', Value: stats.skipped },
+        { Metric: 'Pass Rate (%)', Value: `${passRate}%` },
+        { Metric: 'HMS Base URL', Value: process.env.API_BASE_URL || '' },
+        { Metric: 'ORCH Base URL', Value: process.env.ORCH_BASE_URL || '' },
+        { Metric: 'Portal Base URL', Value: process.env.BASE_URL || '' },
+      ];
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(summarySheetData), 'Summary');
+
+      const scenarioMetaMap = {};
+      let inventoryRows = [];
+      let dependencyRows = [];
+      for (const wbName of ['hms_api_testdata.xlsx', 'whatsapp_api_testdata.xlsx']) {
+        try {
+          const wbPath = path.join(__dirname, '..', 'sample', 'api', wbName);
+          if (fs.existsSync(wbPath)) {
+            const metaWb = XLSX.readFile(wbPath);
+            if (metaWb.Sheets['TestCases']) {
+              for (const row of XLSX.utils.sheet_to_json(metaWb.Sheets['TestCases'])) {
+                if (row.TestCaseId) scenarioMetaMap[String(row.TestCaseId).trim().toUpperCase()] = row;
+              }
+            }
+            if (inventoryRows.length === 0 && metaWb.Sheets['EndpointInventory']) {
+              inventoryRows = XLSX.utils.sheet_to_json(metaWb.Sheets['EndpointInventory']);
+            }
+            if (dependencyRows.length === 0 && metaWb.Sheets['DependencyMap']) {
+              dependencyRows = XLSX.utils.sheet_to_json(metaWb.Sheets['DependencyMap']);
+            }
+          }
+        } catch {}
+      }
+
+      const resultsRows = testList.map((t, i) => {
+        const key = String(t.scenarioId || '').trim().toUpperCase();
+        const meta = scenarioMetaMap[key] || {};
+        return {
+          No: i + 1,
+          ScenarioId: t.scenarioId,
+          ModuleName: meta.Module || t.suite || '',
+          ScenarioTitle: t.title,
+          ScenarioCategory: meta.ScenarioCategory || '',
+          BusinessObjective: meta.BusinessObjective || '',
+          Preconditions: meta.Preconditions || '',
+          TestData: meta.Payload || meta.QueryParams || '',
+          ApiEndpointsInvolved: `${t.httpMethod || meta.HttpMethod || ''} ${t.endpointUrl || meta.Endpoint || ''}`.trim(),
+          ExecutionSteps: meta.ExecutionSteps || '',
+          ExpectedResult: meta.ExpectedResult || (t.expectedStatus ? `HTTP ${t.expectedStatus}` : ''),
+          ActualResult: t.actualStatus ? `HTTP ${t.actualStatus}` : (t.status === 'passed' ? 'Matched expected contract' : (t.errorMessage || '')),
+          Status: String(t.status || '').toUpperCase(),
+          DefectDetails: t.errorMessage || (t.status === 'passed' ? 'None' : ''),
+          DurationMs: t.durationMs || 0,
+        };
+      });
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(resultsRows), 'TestResults');
+
+      const categoryAgg = {};
+      for (const r of resultsRows) {
+        const cat = r.ScenarioCategory || 'Uncategorized';
+        if (!categoryAgg[cat]) categoryAgg[cat] = { ScenarioCategory: cat, Total: 0, Passed: 0, Failed: 0, Blocked: 0, Skipped: 0 };
+        categoryAgg[cat].Total++;
+        if (r.Status === 'PASSED') categoryAgg[cat].Passed++;
+        else if (r.Status === 'BLOCKED') categoryAgg[cat].Blocked++;
+        else if (r.Status === 'SKIPPED') categoryAgg[cat].Skipped++;
+        else categoryAgg[cat].Failed++;
+      }
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(Object.values(categoryAgg)), 'CategoryCoverage');
+      if (inventoryRows.length > 0) {
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(inventoryRows), 'EndpointInventory');
+      }
+      if (dependencyRows.length > 0) {
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(dependencyRows), 'DependencyMap');
+      }
+
+      const blockerRows = defects.map(d => ({
+        BugId: d.bugId,
+        ScenarioId: d.testCaseId,
+        Suite: d.suite,
+        Classification: d.failureClassification,
+        Feature: d.feature,
+        ExpectedResult: d.expectedResult,
+        ActualResult: d.actualResult,
+        Duration: d.duration,
+      }));
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(blockerRows), 'Defects_and_Blockers');
+
+      const latestXlsxPath = path.join(outputDir, 'api-execution-report.xlsx');
+      const archiveXlsxPath = path.join(runsDir, `api-execution-report_${runTimestamp}.xlsx`);
+      XLSX.writeFile(wb, latestXlsxPath);
+      XLSX.writeFile(wb, archiveXlsxPath);
+      console.log(`📗 Generated Latest Excel Execution Report: ${latestXlsxPath}`);
+      console.log(`📁 Preserved Run Archive Excel Report: ${archiveXlsxPath}`);
+    } catch (xlsxErr) {
+      console.warn(`⚠️ Failed to generate API Excel Execution Report: ${xlsxErr.message}`);
+    }
   }
 
   // 3. Dispatch Email if enabled
@@ -1605,7 +2087,8 @@ async function sendEmailReport() {
     }
   });
 
-  const subject = `[${buildName}] AWH Hospital Automated QA Report - ${passRate}% Pass Rate (${stats.passed} Passed, ${stats.failed} Defects)`;
+  const totalNonPass = stats.failed + stats.error + stats.blocked;
+  const subject = `[${buildName}] AWH Hospital Automated QA Report - ${passRate}% Pass Rate (${stats.passed} Passed, ${totalNonPass} Failed: ${stats.failed} Defects/${stats.error} AutoErr/${stats.blocked} Blocked)`;
 
   try {
     const info = await transporter.sendMail({
@@ -1617,7 +2100,7 @@ async function sendEmailReport() {
     });
     console.log(`✅ Executive Email report with Word Doc (${docxFileName}) & Screenshots sent successfully to ${emailTo}!`);
     console.log(`   Message ID: ${info.messageId}`);
-    console.log(`   Summary: Total=${testList.length}, Passed=${stats.passed}, Failed=${stats.failed}, Skipped=${stats.skipped} (${passRate}% Pass Rate)`);
+    console.log(`   Summary: Total=${testList.length}, Passed=${stats.passed}, Failed=${totalNonPass} (Defects=${stats.failed}, AutoErr=${stats.error}, Blocked=${stats.blocked}), Skipped=${stats.skipped} (${passRate}% Pass Rate)`);
     return true;
   } catch (mailErr) {
     if (mailErr.code === 'ENOTFOUND' || mailErr.code === 'ETIMEDOUT' || mailErr.code === 'ECONNREFUSED') {

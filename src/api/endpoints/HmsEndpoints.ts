@@ -350,4 +350,9 @@ export const HMS = {
   INVITE_PREVIEW: (token: string): string => `/api/v1/invites/${token}`,
   /** Accept organization invite */
   INVITE_ACCEPT: (token: string): string => `/api/v1/invites/${token}/accept`,
+
+  // ── Deployed Booking Portal Public API Endpoints ───────────────────
+  PORTAL_CLINIC: '/api/v1/clinic',
+  PORTAL_APPOINTMENT_TYPES: '/api/v1/appointment-types',
+  PORTAL_PINCODE: (pincode: string): string => `/api/v1/pincode/${pincode}`,
 };

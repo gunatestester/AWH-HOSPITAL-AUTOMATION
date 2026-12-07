@@ -25,20 +25,28 @@ if (fs.existsSync('.env')) {
  * @returns {Promise<void>}
  */
 async function globalTeardown(config: FullConfig): Promise<void> {
+  const isApiConfig = String(config?.configFile || '').toLowerCase().includes('api');
+  if (!isApiConfig || process.argv.includes('--list')) {
+    return;
+  }
   console.log('\n============================================================');
   console.log('📊 [GlobalTeardown] Compiling Execution Reports & Deliverables...');
   console.log('============================================================');
 
   try {
-    // Wait for test-results.json stream to flush from JSON reporter
-    const jsonPath = path.join(process.cwd(), 'test-results.json');
+    const preferredFile = 'test-results-api.json';
+    const jsonPath = path.join(process.cwd(), preferredFile);
     for (let i = 0; i < 25; i++) {
       if (fs.existsSync(jsonPath)) break;
       await new Promise(r => setTimeout(r, 200));
     }
-    // 1. Generate Word Document (.docx), Standalone HTML Report, and Dispatch Email
-    const { sendEmailReport } = require('../../scripts/send-email-report');
-    await sendEmailReport();
+    // 1. Generate Word Document (.docx), Standalone HTML Report, and Dispatch Email strictly from API JSON (never fall back to Web JSON)
+    if (fs.existsSync(jsonPath)) {
+      const { sendEmailReport } = require('../../scripts/send-email-report');
+      await sendEmailReport(jsonPath);
+    } else {
+      console.log('ℹ️ [GlobalTeardown] test-results-api.json is still being finalized by Playwright; post-run wrapper will build API Word/HTML/Allure reports once Playwright exits.');
+    }
   } catch (err: any) {
     console.error('⚠️ [GlobalTeardown] Error during report generation/dispatch:', err?.message || err);
   }
@@ -59,10 +67,10 @@ async function globalTeardown(config: FullConfig): Promise<void> {
   }
 
   // 3. Prominently display paths to all generated deliverables
-  const buildName = process.env.BUILD_NAME || (process.env.BUILD_NUMBER ? `Build ${process.env.BUILD_NUMBER}` : 'Build 8');
-  const docxName = `${buildName.replace(/\s+/g, '_')}_Booking.docx`;
+  const buildName = process.env.BUILD_NAME ?? (process.env.BUILD_NUMBER ? `Build ${process.env.BUILD_NUMBER}` : 'Test_Run');
+  const docxName = `${buildName.replace(/\s+/g, '_')}_API_Report.docx`;
   const docxPath = path.join(process.cwd(), 'output', docxName);
-  const htmlPath = path.join(process.cwd(), 'output', 'test-report-summary.html');
+  const htmlPath = path.join(process.cwd(), 'output', 'api-report-summary.html');
   const allurePath = path.join(process.cwd(), 'allure-report', 'index.html');
 
   console.log('\n╔════════════════════════════════════════════════════════════════════════════════════╗');
@@ -74,11 +82,15 @@ async function globalTeardown(config: FullConfig): Promise<void> {
   if (fs.existsSync(htmlPath)) {
     console.log(`║   📊 Standalone Executive HTML     : ${htmlPath}`);
   }
+  const runsPath = path.join(process.cwd(), 'output', 'runs');
+  if (fs.existsSync(runsPath)) {
+    console.log(`║   📁 Historical Runs Archive       : ${runsPath}`);
+  }
   if (allureGenerated && fs.existsSync(allurePath)) {
     console.log(`║   🌐 Interactive Allure Report     : ${allurePath}`);
   }
   if (process.env.SEND_EMAIL_REPORT === 'true') {
-    console.log(`║   📬 Email Dispatch Status         : Sent to ${process.env.EMAIL_TO || 'Gunasekhar.Puttu@Tekisho.ai'}`);
+    console.log(`║   📬 Email Dispatch Status         : Sent to ${process.env.EMAIL_TO ?? '(unconfigured)'}`);
   }
   console.log('╚════════════════════════════════════════════════════════════════════════════════════╝\n');
 }

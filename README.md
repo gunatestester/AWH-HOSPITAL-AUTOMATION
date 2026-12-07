@@ -127,3 +127,67 @@ If your company uses GitLab, the framework is ready to go via `.gitlab-ci.yml`.
 
 ### How to run it:
 The pipeline will automatically run in 2 stages (Test & Report) upon code push, and will send the email report when finished.
+
+---
+
+## 7. Enterprise API Automation Framework (Sequential Flow 01 -> 08)
+
+All API tests execute real HTTP requests using `playwright.api.config.ts` driven by Excel workbooks (`sample/api/hms_api_testdata.xlsx` and `sample/api/whatsapp_api_testdata.xlsx`) and `.env` / `src/configs/<env>.json`.
+
+### Architecture Overview
+- `src/api/core/`: `ApiClient.ts` (HTTP engine + sanitized logging + Playwright/Allure attachments), `AuthHelper.ts` (JWT session management), `DynamicEntityResolver.ts` (runtime ID discovery & per-run auth caching), `ResponseValidator.ts` (status/schema/business-rule assertions), `ApiTestSupport.ts` (slot discovery & cleanup helpers)
+- `src/api/endpoints/`: Single source of route constants (`HmsEndpoints.ts`, `OrchEndpoints.ts`)
+- `src/api/hms/` & `src/api/whatsapp/`: Reusable domain clients (`HmsClient.ts`, `WhatsAppClient.ts`, `OrchClient.ts`) and token stores
+- `src/api/schemas/`: Zod response contract schemas
+- `src/tests/api/` (312 real test scenarios arranged in execution flow order):
+  1. `01-health-and-auth-flow.spec.ts` (11): HMS + ORCH health, readiness, login, OAuth state/callback & dev-token lock checks
+  2. `02-portal-public-booking-api.spec.ts` (15): Public Website Booking Portal API (`clinic`, `departments`, `doctors`, `appointment-types`, `pincode`, `check-duplicates`, `availability/slots`, session guards)
+  3. `03-hms-master-catalog-api.spec.ts` (30): Master catalogs CRUD, packages policy, availability & schedules CRUD, doctor leave, operating hours
+  4. `04-hms-patient-booking-workflow.spec.ts` (35): Patient registration/read-back, consents, 60s live OTP verify, chained slot booking -> reschedule -> check-in -> queue -> cancel -> conflict guard
+  5. `05-hms-admin-governance-api.spec.ts` (44): Organizations, RBAC roles/permissions, users, super admin, feature flags, invites, notifications, analytics reports, audit logs, search, enquiries
+  6. `06-hms-negative-security-boundary.spec.ts` (67): Negative validation, malformed JSON, 405/415, IDOR/SQLi/XSS/BFLA, boundaries, concurrency races & SLA contracts
+  7. `07-whatsapp-cloud-webhooks-api.spec.ts` (53): Meta webhook handshakes, bot CRUD, 13 protected templates guardrail, messaging & webhooks negative/security/boundary checks
+  8. `08-orch-ai-voice-agents-api.spec.ts` (57): AI chat/stream, RAG knowledge, vector memory, workflows, MCP, Chatbot Builder, multi-tenant domains, Voice/Telephony CRUD & 20 Conversational Asha AI scenarios
+
+### API Execution Commands
+
+```bash
+# Run all 312 API scenarios (includes 60s console prompt on live SMS OTP cases)
+npm run test:api
+
+# Run all non-OTP automated scenarios (308 tests)
+npm run test:api:no-otp
+
+# Run Smoke & Public Booking Portal API only
+npm run test:api:smoke
+npm run test:api:portal
+
+# Run HMS Core suite (with or without OTP cases)
+npm run test:api:hms
+npm run test:api:hms:no-otp
+
+# Run E2E Patient & Chained Booking Workflow only
+npm run test:api:workflow
+
+# Run Negative, Security, Boundary & SLA suite only
+npm run test:api:negative
+
+# Run WhatsApp Cloud API & ORCH AI/Voice Agents suites
+npm run test:api:whatsapp
+npm run test:api:orch
+npm run test:api:whatsapp:bot
+
+# Execute a single scenario or multi-environment target
+node scripts/run-api-suite.js --grep "TC-PORTAL-004"
+$env:TEST_ENV="qa"; npm run test:api:no-otp
+```
+
+### Live 60s SMS OTP Prompt Note
+When running `TC-HMS-017` or `TC-HMS-040` without `LIVE_TEST_OTP` in `.env`, the runner prompts in your terminal for up to `60` seconds (`API_OTP_WAIT_SECONDS=60`) so you can type the real SMS OTP received on `PATIENT_PHONE` (`9390406658`).
+
+### Generated Reports
+- Playwright Interactive HTML: `playwright-report/api/index.html` (`npm run report:api:html`)
+- Executive API Summary HTML: `output/api-report-summary.html`
+- Excel Execution Report: `output/api-execution-report.xlsx` (plus timestamped copy in `output/runs/`)
+- Executive Word Report: `output/<Build>_API_Report.docx`
+- Allure Report: `allure-report/index.html` (`npm run report:open`)

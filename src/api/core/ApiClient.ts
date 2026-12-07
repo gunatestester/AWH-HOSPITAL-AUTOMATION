@@ -6,9 +6,64 @@
  * performance timing, safe response extraction, and comprehensive error resilience.
  */
 
-import { APIRequestContext, APIResponse } from '@playwright/test';
+import { APIRequestContext, APIResponse, test } from '@playwright/test';
 import { logger } from '../../utils/logger';
 import { AuthHelper } from './AuthHelper';
+
+const SENSITIVE_KEYS = new Set(['password', 'authorization', 'token', 'access_token', 'metaaccesstoken', 'apikey', 'secret']);
+
+function sanitizePayload(value: any): any {
+  if (value === null || value === undefined) return value;
+  if (typeof value === 'string') return value.length > 4000 ? `${value.slice(0, 4000)}...(truncated)` : value;
+  if (Array.isArray(value)) return value.slice(0, 50).map(sanitizePayload);
+  if (typeof value === 'object') {
+    const out: Record<string, any> = {};
+    for (const [k, v] of Object.entries(value)) {
+      out[k] = SENSITIVE_KEYS.has(k.toLowerCase()) ? '[REDACTED]' : sanitizePayload(v);
+    }
+    return out;
+  }
+  return value;
+}
+
+async function attachApiExchangeEvidence(
+  method: string,
+  url: string,
+  headers: Record<string, string>,
+  requestData: any,
+  queryParams: any,
+  status: number,
+  durationMs: number,
+  responseBody: any,
+  responseHeaders?: Record<string, string>
+): Promise<void> {
+  try {
+    const info = test.info();
+    if (!info) return;
+    const upper = method.toUpperCase();
+    const record = {
+      request: {
+        method: upper,
+        url,
+        headers: sanitizePayload(headers),
+        queryParams: sanitizePayload(queryParams),
+        body: sanitizePayload(requestData),
+      },
+      response: {
+        status,
+        durationMs,
+        headers: sanitizePayload(responseHeaders || {}),
+        body: sanitizePayload(responseBody),
+      },
+    };
+    await info.attach(`API ${upper} ${url.split('?')[0]} (${status}, ${durationMs}ms)`, {
+      body: Buffer.from(JSON.stringify(record, null, 2), 'utf8'),
+      contentType: 'application/json',
+    });
+  } catch {
+    // No active test context (e.g., beforeAll / afterAll hook)
+  }
+}
 
 export interface ApiRequestOptions {
   headers?: { [key: string]: string };
@@ -43,12 +98,12 @@ export class ApiClient {
       Object.assign(headers, authHeaders);
     }
 
-    logger.info('--> [' + method.toUpperCase() + '] ' + url);
+    logger.apiReq(method, url, options.data || options.params);
 
     for (let attempt = 0; attempt <= retries; attempt++) {
       try {
         if (attempt > 0) {
-          logger.warn('Retrying request... Attempt ' + attempt + '/' + retries);
+          logger.apiWarn(0, url, `Retrying request... Attempt ${attempt}/${retries}`);
           await new Promise(res => setTimeout(res, 1000 * attempt));
         }
 
@@ -64,18 +119,45 @@ export class ApiClient {
         const executionTime = Date.now() - requestStart;
         (res as any).__executionTime = executionTime;
 
-        logger.info('<-- [' + res.status() + '] ' + url + ' (' + executionTime + 'ms)');
+        let bodySnippet: any = undefined;
+        try {
+          bodySnippet = await res.json();
+        } catch {
+          try {
+            const rawText = await res.text();
+            bodySnippet = rawText ? rawText.slice(0, 2000) : undefined;
+          } catch {
+            // Non-JSON or empty response
+          }
+        }
+
+        logger.apiRes(res.status(), url, executionTime, bodySnippet);
+        await attachApiExchangeEvidence(
+          method,
+          url,
+          headers,
+          options.data,
+          options.params,
+          res.status(),
+          executionTime,
+          bodySnippet,
+          res.headers()
+        );
 
         if (res.status() >= 500 && attempt < retries) {
-          logger.warn('Received ' + res.status() + ' from ' + url + ', retrying...');
+          logger.apiWarn(res.status(), url, `Server returned status ${res.status()}, retrying...`);
           continue;
         }
 
         return res;
-      } catch (error) {
+      } catch (error: any) {
         lastError = error;
-        logger.error('Request to ' + url + ' failed on attempt ' + (attempt + 1) + ': ' + error);
+        logger.apiErr(method, url, error);
         if (attempt === retries) {
+          const msg = String(error?.message || error || '');
+          if (/ECONNREFUSED|ENOTFOUND|ERR_CONNECTION|ETIMEDOUT|EAI_AGAIN|socket hang up/i.test(msg)) {
+            throw new Error(`BLOCKED (Env): API host unreachable for [${method.toUpperCase()}] ${url} -> ${msg}`);
+          }
           throw error;
         }
       }

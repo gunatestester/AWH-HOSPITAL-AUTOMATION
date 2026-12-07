@@ -7,13 +7,20 @@
 
 name: AWH Hospital Playwright E2E Tests
 on:
-  workflow_dispatch: # Automatic runs disabled: only manual runs allowed when explicitly triggered
-# push:
-#   branches: [ main, master, automation ]
-# pull_request:
-#   branches: [ main, master ]
-# schedule:
-#   - cron: '0 2 * * *' # Disabled: Only run manually or on push/PR
+  workflow_dispatch:
+    inputs:
+      test_suite:
+        description: 'Select Test Suite to Run'
+        required: true
+        default: 'src/tests/web/'
+        type: choice
+        options:
+          - 'src/tests/web/'
+          - 'src/tests/web/05-chatbot.spec.ts'
+          - 'src/tests/web/04-whatsapp.spec.ts'
+          - 'src/tests/web/03-existing-patient.spec.ts'
+          - 'src/tests/web/new-patient/'
+          - 'src/tests/web/01-smoke.spec.ts'
 
 jobs:
   test:
@@ -42,7 +49,7 @@ jobs:
       run: npx playwright install --with-deps
       
     - name: Run Playwright tests
-      run: npm run test
+      run: npx playwright test ${{ github.event.inputs.test_suite || 'src/tests/web/' }}
       continue-on-error: true
       
     - name: Generate Allure Report (Includes History/Executor/Email)

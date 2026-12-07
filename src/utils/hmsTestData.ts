@@ -9,15 +9,22 @@
 import * as XLSX from 'xlsx';
 import * as fs from 'fs';
 import * as path from 'path';
+import { getEnvConfig } from './env';
 
 export interface HmsTestCaseRecord {
   TestCaseId: string;
   ScenarioName: string;
   Category: string;
   Endpoint: string;
+  RoutePath: string;
   HttpMethod: string;
   Payload: string | any;
   ExpectedStatus: string;
+  ExpectedStatusList: number[];
+  ExpectedOutputRule: string;
+  ExpectedResult: string;
+  MaxSlaMs: number;
+  QueryParams: Record<string, any>;
   Description: string;
   parsedPayload?: any;
   [key: string]: any;
@@ -28,12 +35,19 @@ export interface HmsConfigData {
   adminEmail: string;
   adminPassword: string;
   targetPhone: string;
+  patientPhone10: string;
   patientName: string;
+  patientLastName: string;
+  fullName: string;
+  patientEmail: string;
   patientCity: string;
   patientState: string;
   patientPincode: string;
+  patientGender: string;
+  patientDob: string;
   consultingDoctor: string;
-  [key: string]: string;
+  apiOtpWaitSeconds: number;
+  [key: string]: any;
 }
 
 let cachedWorkbook: any = null;
@@ -82,37 +96,79 @@ function getJsonData(): any {
  */
 export function getHmsConfig(): HmsConfigData {
   const wb = getWorkbook();
-  const defaults: HmsConfigData = {
-    apiBaseUrl: process.env.API_BASE_URL || 'http://13.205.179.0:3000',
-    adminEmail: process.env.API_EMAIL || 'ananta.sai@tekisho.ai',
-    adminPassword: process.env.API_PASSWORD || 'Admin@1234',
-    targetPhone: process.env.PATIENT_PHONE || '+919390406658',
-    patientName: process.env.PATIENT_NAME || 'Gunasekher',
-    patientCity: process.env.PATIENT_CITY || 'Vijayawada',
-    patientState: process.env.PATIENT_STATE || 'Andhra Pradesh',
-    patientPincode: process.env.PATIENT_PINCODE || '500001',
-    consultingDoctor: process.env.PREFERRED_DOCTOR || 'Dr.KVNN.Santhosh Murthy',
+  const envCfg = getEnvConfig();
+  const config: HmsConfigData = {
+    apiBaseUrl: envCfg.apiBaseURL ? envCfg.apiBaseURL : '',
+    adminEmail: '',
+    adminPassword: '',
+    targetPhone: '',
+    patientPhone10: '',
+    patientName: '',
+    patientLastName: '',
+    fullName: '',
+    patientEmail: '',
+    patientCity: '',
+    patientState: '',
+    patientPincode: '',
+    patientGender: 'male',
+    patientDob: '1992-05-14',
+    consultingDoctor: '',
+    apiOtpWaitSeconds: 60,
   };
 
   if (wb && wb.Sheets['Config']) {
     const rows: any[] = XLSX.utils.sheet_to_json(wb.Sheets['Config']);
     rows.forEach(r => {
-      if (r.Key && r.Value) defaults[r.Key] = r.Value;
+      if (r.Key && r.Value !== undefined && r.Value !== '') config[r.Key] = String(r.Value);
     });
-    return defaults;
+  } else {
+    const json = getJsonData();
+    if (Array.isArray(json.config)) {
+      json.config.forEach((r: any) => {
+        if (r.Key && r.Value !== undefined && r.Value !== '') config[r.Key] = String(r.Value);
+      });
+    }
   }
 
-  const json = getJsonData();
-  if (Array.isArray(json.config)) {
-    json.config.forEach((r: any) => {
-      if (r.Key && r.Value) defaults[r.Key] = r.Value;
-    });
+  // .env / runtime environment variables override Excel defaults
+  if (process.env.API_BASE_URL) config.apiBaseUrl = process.env.API_BASE_URL;
+  if (process.env.API_EMAIL) config.adminEmail = process.env.API_EMAIL;
+  if (process.env.API_PASSWORD) config.adminPassword = process.env.API_PASSWORD;
+  const envPhone = process.env.PATIENT_PHONE
+    ? process.env.PATIENT_PHONE
+    : (process.env.TEST_PHONE ? process.env.TEST_PHONE : '');
+  if (envPhone) {
+    const cleanDigits = envPhone.replace(/\D/g, '');
+    config.patientPhone10 = cleanDigits.slice(-10);
+    config.targetPhone = /^\+/.test(envPhone.trim())
+      ? envPhone.trim()
+      : (cleanDigits.length === 10 ? `+91${cleanDigits}` : `+${cleanDigits}`);
   }
-  return defaults;
+  const envName = process.env.PATIENT_NAME
+    ? process.env.PATIENT_NAME
+    : (process.env.TEST_PATIENT_NAME ? process.env.TEST_PATIENT_NAME : '');
+  if (envName) {
+    config.fullName = envName.trim();
+    const firstToken = envName.trim().split(/\s+/)[0];
+    if (firstToken) config.patientName = firstToken;
+  }
+  if (process.env.PATIENT_CITY) config.patientCity = process.env.PATIENT_CITY;
+  if (process.env.PATIENT_STATE) config.patientState = process.env.PATIENT_STATE;
+  if (process.env.PATIENT_PINCODE) config.patientPincode = process.env.PATIENT_PINCODE;
+  if (process.env.PREFERRED_DOCTOR) config.consultingDoctor = process.env.PREFERRED_DOCTOR;
+  if (process.env.API_OTP_WAIT_SECONDS) {
+    const parsedWait = Number(process.env.API_OTP_WAIT_SECONDS);
+    if (!isNaN(parsedWait) && parsedWait > 0) config.apiOtpWaitSeconds = parsedWait;
+  } else {
+    const parsedWait = Number(config.apiOtpWaitSeconds);
+    if (!isNaN(parsedWait) && parsedWait > 0) config.apiOtpWaitSeconds = parsedWait;
+  }
+
+  return config;
 }
 
 /**
- * Retrieves test case record and pre-parsed payload by TestCaseId (e.g. 'TC-HMS-001', 'TC-HMS-N01').
+ * Retrieves test case record and pre-parsed payload by TestCaseId or EndpointKey.
  */
 export function getHmsExcelData(testCaseId: string): HmsTestCaseRecord {
   const normalizedId = testCaseId.trim().toUpperCase();
@@ -122,66 +178,124 @@ export function getHmsExcelData(testCaseId: string): HmsTestCaseRecord {
 
   if (wb && wb.Sheets['TestCases']) {
     const rows: any[] = XLSX.utils.sheet_to_json(wb.Sheets['TestCases']);
-    matched = rows.find(r => (r.TestCaseId || '').trim().toUpperCase() === normalizedId);
+    matched = rows.find(r => String(r.TestCaseId ?? '').trim().toUpperCase() === normalizedId);
+  }
+
+  if (!matched && wb && wb.Sheets['All_151_Endpoints_QA']) {
+    const rows: any[] = XLSX.utils.sheet_to_json(wb.Sheets['All_151_Endpoints_QA']);
+    matched = rows.find(
+      r =>
+        String(r.TestCaseId ?? '').trim().toUpperCase() === normalizedId ||
+        String(r.EndpointKey ?? '').trim().toUpperCase() === normalizedId
+    );
   }
 
   if (!matched) {
     const json = getJsonData();
     if (Array.isArray(json.testCases)) {
-      matched = json.testCases.find((r: any) => (r.TestCaseId || '').trim().toUpperCase() === normalizedId);
+      matched = json.testCases.find((r: any) => String(r.TestCaseId ?? '').trim().toUpperCase() === normalizedId);
     }
   }
 
   if (!matched) {
-    throw new Error('TestCaseId [' + testCaseId + '] not found in sample/hms_api_testdata.json');
+    throw new Error('TestCaseId [' + testCaseId + '] not found in sample/api/hms_api_testdata.xlsx');
   }
 
-  const record: HmsTestCaseRecord = { ...matched };
+  const rawPayload = matched.Payload !== undefined ? matched.Payload : matched.SamplePayload;
+  const rawExpectedStatus = matched.ExpectedStatus !== undefined ? matched.ExpectedStatus : matched.ExpectedStatusCode;
+  if (rawExpectedStatus === undefined || String(rawExpectedStatus).trim() === '') {
+    throw new Error('Missing ExpectedStatus in Excel for HMS TestCaseId [' + testCaseId + ']');
+  }
+  const expectedStatusStr = String(rawExpectedStatus).trim();
+  const expectedStatusList = expectedStatusStr
+    .split(/[,\s/|]+/)
+    .map(s => Number(s.trim()))
+    .filter(n => !isNaN(n) && n >= 100 && n < 600);
+  if (expectedStatusList.length === 0) {
+    throw new Error('Invalid ExpectedStatus [' + expectedStatusStr + '] in Excel for HMS TestCaseId [' + testCaseId + ']');
+  }
+  let queryParamsObj: Record<string, any> = {};
+  if (matched.QueryParams) {
+    try {
+      queryParamsObj = typeof matched.QueryParams === 'string' && matched.QueryParams.trim()
+        ? JSON.parse(matched.QueryParams)
+        : (typeof matched.QueryParams === 'object' ? matched.QueryParams : {});
+    } catch {
+      queryParamsObj = {};
+    }
+  }
+  const routeVal = matched.Endpoint !== undefined
+    ? String(matched.Endpoint)
+    : (matched.RoutePath !== undefined ? String(matched.RoutePath) : '');
+  const rawMaxSla = Number(matched.MaxSlaMs);
+  const resolvedTestCaseId = matched.TestCaseId !== undefined ? String(matched.TestCaseId) : testCaseId;
+  const resolvedScenarioName = matched.ScenarioName !== undefined
+    ? String(matched.ScenarioName)
+    : (matched.Description !== undefined ? String(matched.Description) : String(matched.EndpointKey ?? testCaseId));
+  const resolvedCategory = matched.Category !== undefined
+    ? String(matched.Category)
+    : String(matched.FunctionalGroup ?? 'API');
+  const resolvedMethod = matched.HttpMethod !== undefined ? String(matched.HttpMethod) : 'GET';
+  const resolvedExpectedResult = matched.ExpectedResult !== undefined
+    ? String(matched.ExpectedResult)
+    : (matched.ExpectedResponse !== undefined ? String(matched.ExpectedResponse) : String(matched.Description ?? ''));
+
+  const record: HmsTestCaseRecord = {
+    ...matched,
+    TestCaseId: resolvedTestCaseId,
+    ScenarioName: resolvedScenarioName,
+    Category: resolvedCategory,
+    Endpoint: routeVal,
+    RoutePath: routeVal,
+    HttpMethod: resolvedMethod,
+    Payload: rawPayload !== undefined ? rawPayload : '',
+    ExpectedStatus: expectedStatusStr,
+    ExpectedStatusList: expectedStatusList,
+    ExpectedOutputRule: matched.ExpectedOutputRule !== undefined ? String(matched.ExpectedOutputRule) : '',
+    ExpectedResult: resolvedExpectedResult,
+    MaxSlaMs: !isNaN(rawMaxSla) && rawMaxSla > 0 ? rawMaxSla : 5000,
+    QueryParams: queryParamsObj,
+    Description: matched.Description !== undefined ? String(matched.Description) : resolvedExpectedResult,
+  };
   try {
-    record.parsedPayload = typeof record.Payload === 'string' ? JSON.parse(record.Payload) : (record.Payload || {});
+    record.parsedPayload = typeof record.Payload === 'string' && record.Payload.trim()
+      ? JSON.parse(record.Payload)
+      : (record.Payload && typeof record.Payload === 'object' ? record.Payload : {});
   } catch {
-    record.parsedPayload = record.Payload || {};
+    record.parsedPayload = record.Payload !== undefined ? record.Payload : {};
   }
 
   return record;
 }
 
+/**
+ * Resolves dynamic runtime placeholders like "${patientId}", "${doctorId}" inside an Excel JSON object.
+ */
+export function resolveDynamicPayloadTemplate<T = any>(templateObj: any, vars: Record<string, any>): T {
+  if (templateObj === null || templateObj === undefined) return templateObj;
+  if (typeof templateObj === 'string') {
+    const exactMatch = templateObj.match(/^\$\{([a-zA-Z0-9_]+)\}$/);
+    if (exactMatch && vars[exactMatch[1]] !== undefined) {
+      return vars[exactMatch[1]] as T;
+    }
+    return templateObj.replace(/\$\{([a-zA-Z0-9_]+)\}/g, (_m, k) => (vars[k] !== undefined ? String(vars[k]) : '')) as unknown as T;
+  }
+  if (Array.isArray(templateObj)) {
+    return templateObj.map(item => resolveDynamicPayloadTemplate(item, vars)) as unknown as T;
+  }
+  if (typeof templateObj === 'object') {
+    const out: Record<string, any> = {};
+    for (const [k, v] of Object.entries(templateObj)) {
+      const resolved = resolveDynamicPayloadTemplate(v, vars);
+      if (resolved !== undefined) {
+        out[k] = resolved;
+      }
+    }
+    return out as T;
+  }
+  return templateObj;
+}
+
 /** Alias for getHmsExcelData */
 export const getHmsTestCaseData = getHmsExcelData;
-
-/**
- * Resilient test data loader with fallback defaults.
- * Guarantees test cases execute without exceptions if an ID is missing.
- */
-export function safeGetHmsTestData(testId: string, fallback: {
-  scenarioName?: string;
-  category?: string;
-  endpoint?: string;
-  httpMethod?: string;
-  payload?: any;
-  expectedStatus?: string;
-  description?: string;
-}): HmsTestCaseRecord {
-  try {
-    const data = getHmsExcelData(testId);
-    if (data && data.parsedPayload !== undefined) {
-      return data;
-    }
-  } catch {
-    // Fallback when not found in JSON/XLSX
-  }
-
-  const payloadObj = fallback.payload || {};
-  return {
-    TestCaseId: testId,
-    ScenarioName: fallback.scenarioName || ('Test Case ' + testId),
-    Category: fallback.category || 'Functional',
-    Endpoint: fallback.endpoint || '/health',
-    HttpMethod: fallback.httpMethod || 'GET',
-    Payload: typeof payloadObj === 'string' ? payloadObj : JSON.stringify(payloadObj),
-    parsedPayload: payloadObj,
-    ExpectedStatus: fallback.expectedStatus || '200',
-    Description: fallback.description || ('Execution of ' + testId),
-  };
-}
 

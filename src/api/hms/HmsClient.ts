@@ -19,14 +19,14 @@ export class HmsClient {
     if (path.startsWith('http://') || path.startsWith('https://')) {
       return path;
     }
-    const base = this.baseUrl || '';
+    const base = this.baseUrl ? this.baseUrl : '';
     if (!base) return path;
     return `${base.replace(/\/+$/, '')}/${path.replace(/^\/+/, '')}`;
   }
 
   private buildOptions(options: ApiRequestOptions = {}, requireAuth: boolean = false): ApiRequestOptions {
     const opts: ApiRequestOptions = { ...options };
-    const token = options.token || HmsTokenStore.getAuthToken();
+    const token = options.token ? options.token : HmsTokenStore.getAuthToken();
     if (token) {
       opts.token = token;
     } else if (requireAuth) {
@@ -184,9 +184,12 @@ export class HmsClient {
   }
 
   public async checkDuplicatePatient(data: { phone?: string; email?: string; name?: string }, options?: ApiRequestOptions): Promise<APIResponse> {
-    return this.client.post(this.resolveUrl(HMS.PATIENT_CHECK_DUPLICATES), {
-      ...this.buildOptions(options),
-      data,
+    return this.client.get(this.resolveUrl(HMS.PATIENT_CHECK_DUPLICATES), {
+      ...this.buildOptions(options, true),
+      params: {
+        phone: data.phone ? data.phone : '',
+        email: data.email ? data.email : '',
+      },
     });
   }
 
@@ -209,14 +212,14 @@ export class HmsClient {
     });
   }
 
-  public async sendOtp(data: { phone?: string; purpose?: string }, options?: ApiRequestOptions): Promise<APIResponse> {
+  public async sendOtp(data: { to?: string; phone?: string; purpose?: string }, options?: ApiRequestOptions): Promise<APIResponse> {
     return this.client.post(this.resolveUrl(HMS.OTP_SEND), {
       ...this.buildOptions(options),
       data,
     });
   }
 
-  public async verifyOtp(data: { phone?: string; otp?: string }, options?: ApiRequestOptions): Promise<APIResponse> {
+  public async verifyOtp(data: { to?: string; phone?: string; otp?: string }, options?: ApiRequestOptions): Promise<APIResponse> {
     return this.client.post(this.resolveUrl(HMS.OTP_VERIFY), {
       ...this.buildOptions(options),
       data,
@@ -228,7 +231,7 @@ export class HmsClient {
   }
 
   public async updatePatientConsents(patientId: string, consents: any, options?: ApiRequestOptions): Promise<APIResponse> {
-    return this.client.put(this.resolveUrl(HMS.PATIENT_CONSENTS(patientId)), {
+    return this.client.post(this.resolveUrl(HMS.PATIENT_CONSENTS(patientId)), {
       ...this.buildOptions(options, true),
       data: consents,
     });
@@ -239,7 +242,7 @@ export class HmsClient {
   }
 
   public async updatePatientCommunicationPreferences(patientId: string, prefs: any, options?: ApiRequestOptions): Promise<APIResponse> {
-    return this.client.put(this.resolveUrl(HMS.PATIENT_COMM_PREFS(patientId)), {
+    return this.client.patch(this.resolveUrl(HMS.PATIENT_COMM_PREFS(patientId)), {
       ...this.buildOptions(options, true),
       data: prefs,
     });
@@ -268,40 +271,41 @@ export class HmsClient {
     return this.client.get(this.resolveUrl(HMS.BOOKING_SOURCE(id)), this.buildOptions(options, true));
   }
 
-  public async updateBookingHandover(id: string, data: any, options?: ApiRequestOptions): Promise<APIResponse> {
-    return this.client.patch(this.resolveUrl(HMS.BOOKING_HANDOVER(id)), {
-      ...this.buildOptions(options, true),
-      data,
-    });
+  public async updateBookingHandover(id: string, _data?: any, options?: ApiRequestOptions): Promise<APIResponse> {
+    return this.client.get(this.resolveUrl(HMS.BOOKING_HANDOVER(id)), this.buildOptions(options, true));
+  }
+
+  public async getBookingHandoverStatus(id: string, options?: ApiRequestOptions): Promise<APIResponse> {
+    return this.client.get(this.resolveUrl(HMS.BOOKING_HANDOVER(id)), this.buildOptions(options, true));
   }
 
   public async rescheduleBooking(id: string, data: { appointmentDate?: string; date?: string; slotTime?: string; reason?: string }, options?: ApiRequestOptions): Promise<APIResponse> {
-    return this.client.post(this.resolveUrl(HMS.BOOKING_RESCHEDULE(id)), {
+    return this.client.patch(this.resolveUrl(HMS.BOOKING_RESCHEDULE(id)), {
       ...this.buildOptions(options, true),
       data,
     });
   }
 
   public async checkInBooking(id: string, options?: ApiRequestOptions): Promise<APIResponse> {
-    return this.client.post(this.resolveUrl(HMS.BOOKING_CHECKIN(id)), this.buildOptions(options, true));
+    return this.client.patch(this.resolveUrl(HMS.BOOKING_CHECKIN(id)), this.buildOptions(options, true));
   }
 
   public async completeBooking(id: string, options?: ApiRequestOptions): Promise<APIResponse> {
-    return this.client.post(this.resolveUrl(HMS.BOOKING_COMPLETE(id)), this.buildOptions(options, true));
+    return this.client.patch(this.resolveUrl(HMS.BOOKING_COMPLETE(id)), this.buildOptions(options, true));
   }
 
   public async attendedBooking(id: string, options?: ApiRequestOptions): Promise<APIResponse> {
-    return this.client.post(this.resolveUrl(HMS.BOOKING_ATTENDED(id)), this.buildOptions(options, true));
+    return this.client.patch(this.resolveUrl(HMS.BOOKING_ATTENDED(id)), this.buildOptions(options, true));
   }
 
   public async noShowBooking(id: string, options?: ApiRequestOptions): Promise<APIResponse> {
-    return this.client.post(this.resolveUrl(HMS.BOOKING_NOSHOW(id)), this.buildOptions(options, true));
+    return this.client.patch(this.resolveUrl(HMS.BOOKING_NOSHOW(id)), this.buildOptions(options, true));
   }
 
-  public async cancelBooking(id: string, reason?: string, options?: ApiRequestOptions): Promise<APIResponse> {
+  public async cancelBooking(id: string, reason: string, options?: ApiRequestOptions): Promise<APIResponse> {
     return this.client.delete(this.resolveUrl(HMS.BOOKING_BY_ID(id)), {
       ...this.buildOptions(options, true),
-      data: { reason: reason || 'Patient requested cancellation' },
+      data: { reason },
     });
   }
 
@@ -313,20 +317,23 @@ export class HmsClient {
     });
   }
 
-  public async nextQueue(options?: ApiRequestOptions): Promise<APIResponse> {
-    return this.client.post(this.resolveUrl(HMS.QUEUE_NEXT), this.buildOptions(options, true));
+  public async nextQueue(params?: { date?: string; doctorId?: string }, options?: ApiRequestOptions): Promise<APIResponse> {
+    return this.client.get(this.resolveUrl(HMS.QUEUE_NEXT), {
+      ...this.buildOptions(options, true),
+      params,
+    });
   }
 
   public async callQueue(id: string, options?: ApiRequestOptions): Promise<APIResponse> {
-    return this.client.post(this.resolveUrl(HMS.QUEUE_CALL(id)), this.buildOptions(options, true));
+    return this.client.patch(this.resolveUrl(HMS.QUEUE_CALL(id)), this.buildOptions(options, true));
   }
 
   public async skipQueue(id: string, options?: ApiRequestOptions): Promise<APIResponse> {
-    return this.client.post(this.resolveUrl(HMS.QUEUE_SKIP(id)), this.buildOptions(options, true));
+    return this.client.patch(this.resolveUrl(HMS.QUEUE_SKIP(id)), this.buildOptions(options, true));
   }
 
   public async doneQueue(id: string, options?: ApiRequestOptions): Promise<APIResponse> {
-    return this.client.post(this.resolveUrl(HMS.QUEUE_DONE(id)), this.buildOptions(options, true));
+    return this.client.patch(this.resolveUrl(HMS.QUEUE_DONE(id)), this.buildOptions(options, true));
   }
 
   public async createWalkIn(data: any, options?: ApiRequestOptions): Promise<APIResponse> {
@@ -359,6 +366,10 @@ export class HmsClient {
     return this.client.get(this.resolveUrl(HMS.ORG_ME), this.buildOptions(options, true));
   }
 
+  public async getOrganizationMemberById(userRoleId: string, options?: ApiRequestOptions): Promise<APIResponse> {
+    return this.client.get(this.resolveUrl(HMS.ORG_MEMBER(userRoleId)), this.buildOptions(options, true));
+  }
+
   public async listRoles(options?: ApiRequestOptions): Promise<APIResponse> {
     return this.client.get(this.resolveUrl(HMS.ROLES), this.buildOptions(options, true));
   }
@@ -387,8 +398,16 @@ export class HmsClient {
     return this.client.get(this.resolveUrl(HMS.NOTIFICATION_CHANNELS), this.buildOptions(options, true));
   }
 
+  public async getNotificationChannel(channel: string, options?: ApiRequestOptions): Promise<APIResponse> {
+    return this.client.get(this.resolveUrl(HMS.NOTIFICATION_CHANNEL(channel)), this.buildOptions(options, true));
+  }
+
   public async listNotificationRules(options?: ApiRequestOptions): Promise<APIResponse> {
     return this.client.get(this.resolveUrl(HMS.NOTIFICATION_RULES), this.buildOptions(options, true));
+  }
+
+  public async getNotificationRule(eventType: string, channel: string, options?: ApiRequestOptions): Promise<APIResponse> {
+    return this.client.get(this.resolveUrl(HMS.NOTIFICATION_RULE(eventType, channel)), this.buildOptions(options, true));
   }
 
   public async listSchedulers(options?: ApiRequestOptions): Promise<APIResponse> {

@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { APIResponse } from '@playwright/test';
 import { ApiClient } from '../core/ApiClient';
 import { AuthHelper } from '../core/AuthHelper';
@@ -75,7 +76,7 @@ export class WhatsAppClient {
   private baseUrl: string;
 
   constructor(private apiClient: ApiClient, customBaseUrl?: string) {
-    this.baseUrl = customBaseUrl || WHATSAPP_CREDENTIALS.orchBaseUrl;
+    this.baseUrl = customBaseUrl ? customBaseUrl : WHATSAPP_CREDENTIALS.orchBaseUrl;
   }
 
   public async resolveToken(explicitToken?: string): Promise<string> {
@@ -96,7 +97,7 @@ export class WhatsAppClient {
     }
 
     // 3. Fallback to Meta Access Token
-    const token = WHATSAPP_CREDENTIALS.metaAccessToken || '';
+    const token = WHATSAPP_CREDENTIALS.metaAccessToken;
     if (token) {
       WhatsAppTokenStore.setAuthToken(token);
       return token;
@@ -218,7 +219,7 @@ export class WhatsAppClient {
 
   public async syncTemplates(botId: string, wabaId?: string, token?: string): Promise<APIResponse> {
     const activeToken = await this.resolveToken(token);
-    const targetWaba = wabaId || WHATSAPP_CREDENTIALS.wabaId;
+    const targetWaba = wabaId ? wabaId : WHATSAPP_CREDENTIALS.wabaId;
     return this.apiClient.post(this.baseUrl + '/api/v1/whatsapp/template-config/sync', {
       params: { botId, wabaId: targetWaba },
       token: activeToken,
@@ -268,8 +269,11 @@ export class WhatsAppClient {
 
   public async receiveInboundWebhook(payload: any, signature?: string): Promise<APIResponse> {
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    const appSecret = process.env.WHATSAPP_APP_SECRET ? process.env.WHATSAPP_APP_SECRET.trim() : '';
     if (signature) {
       headers['x-hub-signature-256'] = signature;
+    } else if (appSecret) {
+      headers['x-hub-signature-256'] = `sha256=${crypto.createHmac('sha256', appSecret).update(JSON.stringify(payload), 'utf8').digest('hex')}`;
     }
     return this.apiClient.post(this.baseUrl + '/api/v1/webhooks/whatsapp', {
       data: payload,

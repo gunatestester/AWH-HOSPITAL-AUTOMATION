@@ -15,6 +15,7 @@ if (fs.existsSync('.env')) {
 
 export default defineConfig({
   testDir: './src/tests/api',
+  globalTeardown: './src/utils/globalTeardown.ts',
   timeout: 60000,
   fullyParallel: false,
   workers: 1,
@@ -27,11 +28,12 @@ export default defineConfig({
     ['html', { outputFolder: 'playwright-report/api', open: 'never' }],
     ['json', { outputFile: 'test-results-api.json' }],
     ['allure-playwright', { detail: true, suiteTitle: true }],
+    ['./src/utils/ConsoleStepReporter.ts']
   ],
   use: {
     headless: true,
     ignoreHTTPSErrors: true,
-    trace: 'retain-on-failure',
+    trace: 'off',
   },
   projects: [
     {

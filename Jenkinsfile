@@ -19,6 +19,21 @@
 pipeline {
     agent any
 
+    parameters {
+        choice(
+            name: 'TEST_SUITE',
+            choices: [
+                'src/tests/web/',
+                'src/tests/web/05-chatbot.spec.ts',
+                'src/tests/web/04-whatsapp.spec.ts',
+                'src/tests/web/03-existing-patient.spec.ts',
+                'src/tests/web/new-patient/',
+                'src/tests/web/01-smoke.spec.ts'
+            ],
+            description: 'Select which test suite to execute'
+        )
+    }
+
     tools {
         allure 'allure'
     }
@@ -45,7 +60,7 @@ pipeline {
         stage('Run Playwright Tests') {
             steps {
                 catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE') {
-                    bat 'npx playwright test'
+                    bat "npx playwright test ${params.TEST_SUITE}"
                 }
             }
         }

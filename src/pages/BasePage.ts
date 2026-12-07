@@ -33,9 +33,10 @@
  * - Never hardcode timeouts inside method calls; rely on configured Playwright expectations and polling.
  */
 
-import { expect, Locator, test, Page } from "@playwright/test";
-import { FrameworkError, CustomAssertionError, TimeoutError, NetworkError, LocatorError, mapPlaywrightError } from "../utils/exceptions";
-import { assertElementVisible, assertElementHidden, assertUrlContains } from "../utils/assertions";
+import { Locator, test, Page } from "@playwright/test";
+import { FrameworkError, TimeoutError, NetworkError, LocatorError, mapPlaywrightError } from "../utils/exceptions";
+import { assertUrlContains } from "../utils/assertions";
+import { logger } from "../utils/logger";
 
 /**
  * Type alias representing an XPath selector string.
@@ -116,39 +117,21 @@ export abstract class BasePage {
    */
   protected logStep(logMessage?: string): void {
     if (logMessage) {
-      console.log(`     ↳ ${logMessage}`);
+      logger.subStep(logMessage);
     }
   }
 
   /**
    * Navigates the browser to the specified URL with custom wait conditions and structured error mapping.
-   *
-   * @param {string} url
-   *        Required.
-   *        The absolute or relative destination URL.
-   *        Expected format: valid URL string.
-   *        Example: "https://awh-website-booking-form.vercel.app/"
-   * @param {{ waitUntil?: 'load' | 'domcontentloaded' | 'networkidle' | 'commit' } | string} [options]
-   *        Optional.
-   *        Either an object specifying the navigation lifecycle event to wait for,
-   *        or a string representing the step log title.
-   *        Default: { waitUntil: 'domcontentloaded' }
-   * @param {string} [logMessage]
-   *        Optional.
-   *        Custom step title used when options is passed as a configuration object.
-   * @returns {Promise<void>}
-   *          Resolves once navigation completes and the specified lifecycle condition is satisfied.
-   * @throws {FrameworkError}
-   *         Thrown if navigation fails due to DNS resolution, connection timeout, or invalid URL.
-   *
-   * @example
-   * await this.navigateTo('https://awh-website-booking-form.vercel.app/', 'Navigating to Booking Portal');
    */
   async navigateTo(
     url: string,
     options?: { waitUntil?: 'load' | 'domcontentloaded' | 'networkidle' | 'commit' } | string,
     logMessage?: string
   ): Promise<void> {
+    if (!url || !url.trim()) {
+      throw new FrameworkError('Navigation URL must be provided from config/Excel (zero empty URLs).', 'navigateTo');
+    }
     let actualOptions: { waitUntil?: 'load' | 'domcontentloaded' | 'networkidle' | 'commit' } | undefined;
     let actualLog: string | undefined = logMessage;
 
@@ -158,7 +141,7 @@ export abstract class BasePage {
       actualOptions = options;
     }
 
-    const stepTitle = actualLog || `Navigating to URL: ${url}`;
+    const stepTitle = actualLog ?? `Navigating to URL: ${url}`;
 
     await test.step(stepTitle, async () => {
       this.logStep(stepTitle);
@@ -189,6 +172,7 @@ export abstract class BasePage {
     ArrowDown: 'ArrowDown',
     ArrowUp: 'ArrowUp',
     Enter: 'Enter',
+    Tab: 'Tab',
   } as const;
 
   /**
@@ -221,7 +205,7 @@ export abstract class BasePage {
     if (!template) throw new LocatorError(`XPath template key "${key}" was not found in ${this.constructor.name}.`, 'getDynamicLocatorFromChild');
 
     const resolvedXPath = args.reduce(
-      (acc, arg, index) => acc.replace(`{${index}}`, arg),
+      (acc, arg, index) => acc.split(`{${index}}`).join(arg),
       template
     );
 
@@ -514,9 +498,17 @@ export abstract class BasePage {
     const { pollFunction, pollTimeout = 5000, pollIntervals = [100] } = options || {};
 
     if (pollFunction) {
-      try {
-        await expect.poll(pollFunction, { timeout: pollTimeout, intervals: pollIntervals });
-      } catch (error: any) {
+      const deadline = Date.now() + pollTimeout;
+      const intervalMs = Array.isArray(pollIntervals) && pollIntervals.length > 0 ? pollIntervals[0] : 100;
+      let passed = false;
+      while (Date.now() < deadline) {
+        if (await Promise.resolve(pollFunction()).catch(() => false)) {
+          passed = true;
+          break;
+        }
+        await this.page.waitForTimeout(intervalMs);
+      }
+      if (!passed) {
         throw new TimeoutError(`Polling function timed out after ${pollTimeout}ms`, logMessage || 'enterValueForInputElementWithOptions');
       }
     }
@@ -556,13 +548,63 @@ export abstract class BasePage {
   }
 
   /**
-   * Checks whether the specified element is currently visible in the DOM.
-   *
-   * @param {Locator | string} locator - Target element locator or string selector.
-   * @returns {Promise<boolean>} True if visible; otherwise false.
+   * Clicks on an element only if it is currently visible; returns whether clicked.
    */
-  protected async isElementVisible(locator: Locator | string): Promise<boolean> {
-    return await this.resolveLocator(locator).isVisible().catch(() => false);
+  protected async clickIfVisible(locator: Locator | string, logMessage?: string): Promise<boolean> {
+    if (!(await this.isElementVisible(locator))) return false;
+    await this.clickOnElement(locator, logMessage);
+    return true;
+  }
+
+  /**
+   * Triggers blur on the target element to fire native or React onBlur handlers.
+   */
+  protected async blurElement(locator: Locator | string, logMessage?: string): Promise<void> {
+    const stepTitle = logMessage ?? 'Blurring input element';
+    await test.step(stepTitle, async () => {
+      this.logStep(stepTitle);
+      try {
+        await this.resolveLocator(locator).first().blur();
+      } catch (error: any) {
+        throw mapPlaywrightError(error, stepTitle);
+      }
+    });
+  }
+
+  /**
+   * Dispatches a key press directly on a target element locator.
+   */
+  protected async pressElementKey(locator: Locator | string, key: string, logMessage?: string): Promise<void> {
+    const stepTitle = logMessage ?? `Pressing "${key}" on element`;
+    await test.step(stepTitle, async () => {
+      this.logStep(stepTitle);
+      try {
+        await this.resolveLocator(locator).first().press(key);
+      } catch (error: any) {
+        throw mapPlaywrightError(error, stepTitle);
+      }
+    });
+  }
+
+  /**
+   * Checks whether the specified element is currently visible in the DOM.
+   */
+  protected async isElementVisible(locator: Locator | string, timeoutMs?: number): Promise<boolean> {
+    const resolved = this.resolveLocator(locator).first();
+    if (timeoutMs !== undefined && timeoutMs > 0) {
+      return await resolved.waitFor({ state: 'visible', timeout: timeoutMs }).then(() => true).catch(() => false);
+    }
+    return await resolved.isVisible().catch(() => false);
+  }
+
+  /**
+   * Returns true if any locator in the provided list is currently visible.
+   */
+  protected async isAnyElementVisible(locators: (Locator | string)[]): Promise<boolean> {
+    for (const loc of locators) {
+      if (await this.isElementVisible(loc)) return true;
+    }
+    return false;
   }
 
   /**
@@ -572,7 +614,7 @@ export abstract class BasePage {
    * @returns {Promise<boolean>} True if enabled; otherwise false.
    */
   protected async isElementEnabled(locator: Locator | string): Promise<boolean> {
-    return await this.resolveLocator(locator).isEnabled().catch(() => false);
+    return await this.resolveLocator(locator).first().isEnabled().catch(() => false);
   }
 
   /**
@@ -656,10 +698,11 @@ export abstract class BasePage {
       const state = (actualOptions?.state?.toString().toLowerCase() as 'visible' | 'hidden') || 'visible';
       for (const locator of locators) {
         try {
+          const resolved = this.resolveLocator(locator).first();
           if (state === 'visible') {
-            await expect(this.resolveLocator(locator)).toBeVisible();
+            await resolved.waitFor({ state: 'visible', timeout: 10000 });
           } else if (state === 'hidden') {
-            await expect(this.resolveLocator(locator)).not.toBeVisible();
+            await resolved.waitFor({ state: 'hidden', timeout: 10000 });
           }
         } catch (error: any) {
           console.error(`❌ FAILED VISIBILITY CHECK [${stepTitle}]: ${error.message}`);
@@ -713,27 +756,279 @@ export abstract class BasePage {
   }
 
   /**
-   * Inspects the page DOM for application-level form validation error banners or error messages.
-   * If any error banner or red validation text is visible, captures the text and throws CustomAssertionError.
-   *
-   * @param {string} [customErrorSelector]
-   *        Optional.
-   *        Custom selector targeting specific error containers. If omitted, uses standard framework error selectors.
-   * @returns {Promise<void>}
-   *          Resolves if no validation errors are visible.
-   * @throws {CustomAssertionError}
-   *         Thrown when form validation error text is detected on screen.
+   * Returns the total number of DOM elements currently matching the locator.
    */
-  public async verifyNoFormValidationError(customErrorSelector?: string): Promise<void> {
-    const selector = customErrorSelector || "//*[contains(text(), 'Please fix the following errors')] | //div[contains(@class, 'bg-red') or contains(@class, 'border-red')]//li | //p[contains(@class, 'text-red-500')]";
-    const errorBanner = this.page.locator(selector);
-    const isErrorVisible = await errorBanner.nth(0).isVisible().catch(() => false);
-    if (isErrorVisible) {
-      const errorMessages = await errorBanner.allInnerTexts().catch(() => []);
-      const combinedErrors = errorMessages.length > 0 ? errorMessages.filter((t: string) => t.trim().length > 0).join('; ') : 'Form validation failed due to missing required fields or invalid input.';
-      console.error(`❌ APPLICATION FORM VALIDATION ERROR DETECTED: ${combinedErrors}`);
-      throw new CustomAssertionError(`Validation Failure: ${combinedErrors}`, 'verifyNoFormValidationError');
+  protected async getElementCount(locator: Locator | string): Promise<number> {
+    return await this.resolveLocator(locator).count().catch(() => 0);
+  }
+
+  /**
+   * Returns trimmed visible text for the given locator.
+   */
+  protected async getElementText(locator: Locator | string): Promise<string> {
+    return (await this.resolveLocator(locator).first().innerText().catch(() => '')).trim();
+  }
+
+  /**
+   * Returns normalized trimmed text lines for all matching elements in a collection (collapses newlines to spaces).
+   */
+  protected async getAllInnerTexts(locator: Locator | string): Promise<string[]> {
+    const raw = await this.resolveLocator(locator).allInnerTexts().catch(() => []);
+    return raw.map((t) => t.replace(/\s+/g, ' ').trim()).filter((t) => t.length > 0);
+  }
+
+  /**
+   * Returns visible inner text for each element while preserving newline breaks between block/paragraph lines.
+   */
+  protected async getMultilineInnerTexts(locator: Locator | string, logMessage?: string): Promise<string[]> {
+    const stepTitle = logMessage || 'Reading multiline element texts';
+    return await test.step(stepTitle, async () => {
+      this.logStep(stepTitle);
+      try {
+        const raw = await this.resolveLocator(locator).allInnerTexts();
+        return raw
+          .map((t) =>
+            t
+              .split(/\r?\n/)
+              .map((line) => line.replace(/\s+/g, ' ').trim())
+              .filter(Boolean)
+              .join('\n')
+          )
+          .filter((t) => t.length > 0);
+      } catch (error: any) {
+        throw mapPlaywrightError(error, stepTitle);
+      }
+    });
+  }
+
+  /**
+   * Returns current input/select value for the given locator.
+   */
+  protected async getElementInputValue(locator: Locator | string): Promise<string> {
+    return await this.resolveLocator(locator).first().inputValue().catch(() => '');
+  }
+
+  /**
+   * Returns an attribute value for the given locator (empty string if missing).
+   */
+  protected async getElementAttribute(locator: Locator | string, attributeName: string): Promise<string> {
+    return (await this.resolveLocator(locator).first().getAttribute(attributeName).catch(() => '')) ?? '';
+  }
+
+  /**
+   * Returns the lowercase HTML tag name of the element (empty string if absent).
+   */
+  protected async getElementTagName(locator: Locator | string): Promise<string> {
+    return await this.resolveLocator(locator).first().evaluate((el) => el.tagName.toLowerCase()).catch(() => '');
+  }
+
+  /**
+   * Returns true if the element's classList contains any of the specified CSS classes.
+   */
+  protected async hasElementCssClass(locator: Locator | string, classNames: string[]): Promise<boolean> {
+    return await this.resolveLocator(locator)
+      .first()
+      .evaluate((el, names: string[]) => names.some((c) => el.classList.contains(c)), classNames)
+      .catch(() => false);
+  }
+
+  /**
+   * Returns true only when the target element is rendered with positive geometry and no hiding
+   * aria/style flags (`aria-hidden="true"`, `opacity: 0`, `visibility: hidden`, `pointer-events: none`).
+   */
+  protected async isElementVisuallyInteractive(locator: Locator | string): Promise<boolean> {
+    const resolved = this.resolveLocator(locator).first();
+    if (!(await resolved.isVisible().catch(() => false))) return false;
+    return await resolved
+      .evaluate((el) => {
+        const rect = el.getBoundingClientRect();
+        if (rect.width <= 10 || rect.height <= 10) return false;
+        let cur: HTMLElement | null = el as HTMLElement;
+        let depth = 0;
+        while (cur && depth < 8) {
+          if (cur.getAttribute('aria-hidden') === 'true') return false;
+          const cs = window.getComputedStyle(cur);
+          if (cs.display === 'none' || cs.visibility === 'hidden' || cs.opacity === '0' || cs.pointerEvents === 'none') {
+            return false;
+          }
+          cur = cur.parentElement;
+          depth++;
+        }
+        return true;
+      })
+      .catch(() => false);
+  }
+
+  /**
+   * Returns bounding box coordinates for the given locator.
+   */
+  protected async getElementBoundingBox(
+    locator: Locator | string
+  ): Promise<{ x: number; y: number; width: number; height: number } | null> {
+    return await this.resolveLocator(locator).first().boundingBox().catch(() => null);
+  }
+
+  /**
+   * Returns true if the target element is natively disabled, aria-disabled, carries the HTML disabled
+   * attribute, or displays non-interactive CSS utility classes.
+   */
+  protected async isElementDisabledState(locator: Locator | string): Promise<boolean> {
+    const resolved = this.resolveLocator(locator).first();
+    if (await resolved.isDisabled().catch(() => false)) return true;
+    if ((await resolved.getAttribute('aria-disabled').catch(() => null)) === 'true') return true;
+    if ((await resolved.getAttribute('disabled').catch(() => null)) !== null) return true;
+    const className = (await resolved.getAttribute('class').catch(() => '')) ?? '';
+    const directClasses = className.split(/\s+/).filter((cls) => !cls.includes(':')).join(' ');
+    return /\b(cursor-not-allowed|pointer-events-none|opacity-30|opacity-40|opacity-50|disabled)\b/.test(directClasses);
+  }
+
+  /**
+   * Reads raw constraint, ARIA, CSS class, and visible hint texts from a form control
+   * so assertions and validation rules live strictly in `src/utils/assertions.ts`.
+   */
+  protected async readFormFieldValidationState(
+    targetLocator: Locator | string,
+    hintLocator: Locator | string
+  ): Promise<{
+    actualValue: string;
+    ariaInvalid: boolean;
+    ariaDescribedByText: string;
+    html5Invalid: boolean;
+    html5ValidationMessage: string;
+    cssClass: string;
+    visibleHintTexts: string[];
+  }> {
+    const target = this.resolveLocator(targetLocator).first();
+    const hints = this.resolveLocator(hintLocator);
+
+    const actualValue = await this.getElementInputValue(target);
+    const describedBy = await this.getElementAttribute(target, 'aria-describedby');
+    let ariaDescribedByText = '';
+    if (describedBy) {
+      const hintCount = await this.getElementCount(hints);
+      for (let i = 0; i < hintCount; i++) {
+        const hintEl = hints.nth(i);
+        if ((await this.getElementAttribute(hintEl, 'id')) === describedBy) {
+          ariaDescribedByText = await this.getElementText(hintEl);
+          break;
+        }
+      }
     }
+
+    const html5 = await target
+      .evaluate((el: any) =>
+        el
+          ? {
+              valid: typeof el.checkValidity === 'function' ? Boolean(el.checkValidity()) : true,
+              validationMessage: String(el.validationMessage ?? ''),
+              matchesInvalid: typeof el.matches === 'function' ? Boolean(el.matches(':invalid')) : false,
+            }
+          : { valid: true, validationMessage: '', matchesInvalid: false }
+      )
+      .catch(() => ({ valid: true, validationMessage: '', matchesInvalid: false }));
+
+    const ariaInvalid = (await this.getElementAttribute(target, 'aria-invalid')) === 'true' || html5.matchesInvalid;
+    const cssClass = await this.getElementAttribute(target, 'class');
+    const visibleHintTexts = await this.getTextContents(hints);
+
+    return {
+      actualValue,
+      ariaInvalid,
+      ariaDescribedByText,
+      html5Invalid: !html5.valid,
+      html5ValidationMessage: html5.validationMessage.trim(),
+      cssClass,
+      visibleHintTexts: visibleHintTexts.map((t) => t.trim()).filter(Boolean),
+    };
+  }
+
+  /**
+   * Generic polling helper so Page Objects never duplicate `for + waitForTimeout` loops.
+   */
+  protected async waitForCondition<T>(
+    predicate: () => Promise<T | null | undefined | false>,
+    timeoutMs: number = 10000,
+    pollIntervalMs: number = 400,
+    logMessage?: string
+  ): Promise<T | null> {
+    if (logMessage) this.logStep(logMessage);
+    const deadline = Date.now() + timeoutMs;
+    while (Date.now() < deadline) {
+      const result = await predicate().catch(() => false as const);
+      if (result) return result;
+      await this.page.waitForTimeout(pollIntervalMs);
+    }
+    return null;
+  }
+
+  /**
+   * Generic short UI settle pause centralized in BasePage.
+   */
+  protected async waitForMilliseconds(ms: number): Promise<void> {
+    await this.page.waitForTimeout(ms);
+  }
+
+  /**
+   * Executes a trigger action that may open a popup tab and waits cleanly for the popup page.
+   */
+  protected async waitForPopupWindow(
+    triggerAction: () => Promise<void>,
+    urlPattern?: RegExp,
+    timeoutMs: number = 15000,
+    logMessage?: string
+  ): Promise<Page> {
+    const stepTitle = logMessage ?? 'Opening popup window';
+    return await test.step(stepTitle, async () => {
+      this.logStep(stepTitle);
+      const ctx = this.page.context();
+      const [popup] = await Promise.all([
+        ctx.waitForEvent('page', { timeout: timeoutMs }).catch(() => null),
+        triggerAction(),
+      ]);
+      if (popup) {
+        if (urlPattern) {
+          await popup.waitForURL(urlPattern, { timeout: timeoutMs }).catch(() => {});
+        }
+        await popup.waitForLoadState('domcontentloaded').catch(() => {});
+      }
+      return popup ?? this.page;
+    });
+  }
+
+  /**
+   * Captures a full-page screenshot and attaches it to the active Playwright TestInfo report.
+   */
+  protected async captureFullPageScreenshot(testInfo: any, stepName: string): Promise<Buffer> {
+    const safeName = (stepName || 'screenshot').replace(/[^a-z0-9._-]+/gi, '_') + '.png';
+    if (testInfo && typeof testInfo.outputPath === 'function') {
+      const filePath = testInfo.outputPath(safeName);
+      const screenshot = await this.page.screenshot({ path: filePath, fullPage: true }).catch(() => Buffer.from(''));
+      if (screenshot.length > 0 && typeof testInfo.attach === 'function') {
+        await testInfo.attach(stepName, { path: filePath, contentType: 'image/png' }).catch(() => {});
+      }
+      return screenshot;
+    }
+    const screenshot = await this.page.screenshot({ fullPage: true }).catch(() => Buffer.from(''));
+    if (testInfo && typeof testInfo.attach === 'function' && screenshot.length > 0) {
+      await testInfo.attach(stepName, { body: screenshot, contentType: 'image/png' }).catch(() => {});
+    }
+    return screenshot;
+  }
+
+  /**
+   * Checks whether document scroll width exceeds client viewport width by more than `tolerancePx`.
+   */
+  protected async hasHorizontalOverflow(tolerancePx: number = 0): Promise<boolean> {
+    return await this.page
+      .evaluate((tol: number) => document.documentElement.scrollWidth > document.documentElement.clientWidth + tol, tolerancePx)
+      .catch(() => false);
+  }
+
+  /**
+   * Returns the lowercase tag name of the currently focused active DOM element.
+   */
+  protected async getActiveElementTag(): Promise<string> {
+    return await this.page.evaluate(() => document.activeElement?.tagName?.toLowerCase() ?? 'none').catch(() => 'none');
   }
 
   /**
@@ -757,43 +1052,6 @@ export abstract class BasePage {
       } catch (error: any) {
         console.error(`❌ FAILED HOVER [${stepTitle}]: ${error.message}`);
         throw mapPlaywrightError(error, stepTitle);
-      }
-    });
-  }
-
-  /**
-   * Validates a paired list of locators against corresponding async expectation assertions.
-   *
-   * @param {(Locator | string)[]} locators
-   *        Required.
-   *        Array of elements to validate.
-   * @param {((locator: Locator) => Promise<void>)[]} expectations
-   *        Required.
-   *        Array of async expectation functions corresponding 1-to-1 with the locators array.
-   * @param {string} [logMessage]
-   *        Optional.
-   *        Step title for reporting.
-   * @returns {Promise<void>}
-   * @throws {FrameworkError}
-   *         Thrown if array lengths mismatch or any individual expectation assertion fails.
-   */
-  protected async listOfExpectedResultStatements(
-    locators: (Locator | string)[],
-    expectations: ((locator: Locator) => Promise<void>)[],
-    logMessage?: string
-  ): Promise<void> {
-    const stepTitle = logMessage || "Validating list of expectations";
-    await test.step(stepTitle, async () => {
-      this.logStep(stepTitle);
-      if (locators.length !== expectations.length) {
-        throw new FrameworkError(
-          `Number of locators (${locators.length}) does not match number of expectations (${expectations.length})`,
-          stepTitle
-        );
-      }
-
-      for (let i = 0; i < locators.length; i++) {
-        await expectations[i](this.resolveLocator(locators[i]));
       }
     });
   }
@@ -979,60 +1237,105 @@ export abstract class BasePage {
     return await test.step(stepTitle, async () => {
       this.logStep(stepTitle);
       try {
-        // Direct zero-based numeric index
+        // Explicit numeric index (only when caller explicitly passes a numeric index)
         if (typeof identifier === 'number') {
           const targetElement = elements.nth(identifier);
           await targetElement.waitFor({ state: 'visible' });
+          if (await this.isElementDisabledState(targetElement)) {
+            throw new LocatorError(`Element at index ${identifier} is disabled.`, stepTitle);
+          }
           const text = (await targetElement.innerText()).trim();
           await targetElement.click();
           return text;
         }
 
         const raw = identifier.toString().trim();
-        const lower = raw.toLowerCase().replace(/[\s-_]+/g, '_');
-
-        // Keyword: first available
-        if (lower === 'first' || lower === 'first_available' || lower === 'any') {
-          const firstElement = elements.nth(0);
-          await firstElement.waitFor({ state: 'visible' });
-          const text = (await firstElement.innerText()).trim();
-          await firstElement.click();
-          return text;
+        if (!raw) {
+          throw new LocatorError(`Selection identifier cannot be empty.`, stepTitle);
         }
+        const lowerKeyword = raw.toLowerCase().replace(/[\s-_]+/g, '_');
 
-        // Keyword: last available
-        if (lower === 'last' || lower === 'last_available') {
-          const lastElement = elements.last();
-          await lastElement.waitFor({ state: 'visible' });
-          const text = (await lastElement.innerText()).trim();
-          await lastElement.click();
-          return text;
-        }
+        const normalizeValue = (text: string): string => text.trim().toLowerCase().replace(/\s+/g, ' ');
+        const normalizeTimeToken = (text: string): string =>
+          normalizeValue(text).replace(/\b0(\d:\d{2})\b/g, '$1');
 
-        // Exact or substring match across text and aria-label
-        const target = raw.toLowerCase().replace(/\s+/g, ' ');
         const count = await elements.count();
+        const items: Array<{
+          el: Locator;
+          rawText: string;
+          cleanText: string;
+          firstLine: string;
+          ariaLabel: string;
+          isEnabled: boolean;
+        }> = [];
+
         for (let i = 0; i < count; i++) {
           const el = elements.nth(i);
-          const rawText = (await el.innerText()).trim();
-          const cleanText = rawText.toLowerCase().replace(/\s+/g, ' ');
-          const ariaLabel = (await el.getAttribute('aria-label'))?.trim().toLowerCase().replace(/\s+/g, ' ');
-          if (cleanText === target || cleanText.includes(target) || ariaLabel?.includes(target)) {
-            await el.click();
-            return rawText;
+          if (!(await el.isVisible().catch(() => false))) continue;
+          const rawText = (await el.innerText().catch(() => '')).trim();
+          const cleanText = normalizeValue(rawText);
+          const firstLine = normalizeValue(rawText.split(/\r?\n/)[0] ?? '');
+          const ariaLabel = normalizeValue((await el.getAttribute('aria-label').catch(() => '')) ?? '');
+          const isEnabled = !(await this.isElementDisabledState(el));
+          items.push({ el, rawText, cleanText, firstLine, ariaLabel, isEnabled });
+        }
+
+        const enabledItems = items.filter((it) => it.isEnabled);
+
+        // Keyword: first enabled visible item
+        if (lowerKeyword === 'first' || lowerKeyword === 'first_available' || lowerKeyword === 'any') {
+          if (enabledItems.length === 0) {
+            throw new LocatorError(`No enabled visible item available for "${raw}".`, stepTitle);
           }
+          const picked = enabledItems[0];
+          await picked.el.click();
+          return picked.rawText;
         }
 
-        // Case-insensitive and space-normalized regex fallback across the collection
-        const cleanPattern = identifier.toString().trim().replace(/\s+/g, '\\s+');
-        const matched = elements.filter({ hasText: new RegExp(cleanPattern, 'i') });
-        if ((await matched.count()) > 0) {
-          const text = (await matched.nth(0).innerText()).trim();
-          await matched.nth(0).click();
-          return text;
+        // Keyword: last enabled visible item
+        if (lowerKeyword === 'last' || lowerKeyword === 'last_available') {
+          if (enabledItems.length === 0) {
+            throw new LocatorError(`No enabled visible item available for "${raw}".`, stepTitle);
+          }
+          const picked = enabledItems[enabledItems.length - 1];
+          await picked.el.click();
+          return picked.rawText;
         }
 
-        throw new LocatorError(`Element with identifier "${identifier}" not found in collection.`, stepTitle);
+        const targetNorm = normalizeValue(raw);
+        const targetTimeNorm = normalizeTimeToken(raw);
+
+        // Pass 1: Strict exact match (full text, first line, aria-label, or normalized time)
+        const exactMatch = enabledItems.find(
+          (it) =>
+            it.cleanText === targetNorm ||
+            it.firstLine === targetNorm ||
+            it.ariaLabel === targetNorm ||
+            normalizeTimeToken(it.cleanText) === targetTimeNorm
+        );
+        if (exactMatch) {
+          await exactMatch.el.click();
+          return exactMatch.rawText;
+        }
+
+        // Pass 2: Whole-token / word-boundary match on enabled visible items (prevents "Gunasek" matching "Gunasekher P" or "1" matching "10:00 AM")
+        const escapedTarget = targetNorm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
+        const boundaryRegex = new RegExp(`(?:^|[^a-z0-9])${escapedTarget}(?:$|[^a-z0-9])`, 'i');
+        const boundaryMatch = enabledItems.find(
+          (it) =>
+            boundaryRegex.test(it.firstLine) ||
+            boundaryRegex.test(it.cleanText) ||
+            boundaryRegex.test(it.ariaLabel)
+        );
+        if (boundaryMatch) {
+          await boundaryMatch.el.click();
+          return boundaryMatch.rawText;
+        }
+
+        throw new LocatorError(
+          `Element matching "${identifier}" not found among enabled items: [${enabledItems.map((it) => it.cleanText).join(', ')}]`,
+          stepTitle
+        );
       } catch (error: any) {
         console.error(`❌ FAILED SELECTION [${stepTitle}]: ${error.message}`);
         throw mapPlaywrightError(error, stepTitle);
@@ -1122,264 +1425,6 @@ export abstract class BasePage {
     });
   }
 
-  /**
-   * Navigates a calendar or date picker week-by-week or month-by-month until the target month is visible.
-   * Tolerates full month names ("September"), 3-letter abbreviations ("Sep"), and numbers ("09", 9).
-   *
-   * @param {Locator | string} headerLocator
-   *        Required.
-   *        Element displaying the current calendar month/range text (e.g. "October 2026").
-   * @param {Locator | string} nextButtonLocator
-   *        Required.
-   *        Button used to advance the calendar view forward.
-   * @param {string} targetMonth
-   *        Required.
-   *        Target month name, abbreviation, or numeric string ("September", "Sep", "9").
-   * @param {number} [maxSteps=8]
-   *        Optional.
-   *        Maximum number of next-button clicks before terminating the search.
-   *        Default: 8.
-   * @param {string} [logMessage]
-   *        Optional.
-   *        Step title for reporting.
-   * @returns {Promise<void>}
-   * @throws {FrameworkError}
-   */
-  protected async navigateCalendarToMonth(
-    headerLocator: Locator | string,
-    nextButtonLocator: Locator | string,
-    targetMonth: string,
-    maxSteps: number = 8,
-    logMessage?: string
-  ): Promise<void> {
-    const stepTitle = logMessage || `Navigating calendar to month "${targetMonth}"`;
-    await test.step(stepTitle, async () => {
-      this.logStep(stepTitle);
-      try {
-        const header = this.resolveLocator(headerLocator);
-        const nextBtn = this.resolveLocator(nextButtonLocator);
-
-        const monthNames = [
-          'january', 'february', 'march', 'april', 'may', 'june',
-          'july', 'august', 'september', 'october', 'november', 'december'
-        ];
-        let searchMonth = targetMonth.toString().trim().toLowerCase();
-        const monthNum = parseInt(searchMonth, 10);
-        if (!isNaN(monthNum) && monthNum >= 1 && monthNum <= 12) {
-          searchMonth = monthNames[monthNum - 1];
-        }
-
-        for (let i = 0; i < maxSteps; i++) {
-          const searchMonthShort = searchMonth.substring(0, 3);
-          const currentText = (await header.innerText()).trim().toLowerCase();
-          if (currentText.includes(searchMonth) || (searchMonthShort && currentText.includes(searchMonthShort))) {
-            return;
-          }
-          if (await nextBtn.isEnabled().catch(() => false)) {
-            await nextBtn.click();
-          } else {
-            break;
-          }
-        }
-      } catch (error: any) {
-        console.error(`❌ FAILED CALENDAR MONTH NAVIGATION [${stepTitle}]: ${error.message}`);
-        throw mapPlaywrightError(error, stepTitle);
-      }
-    });
-  }
-
-  /**
-   * Intelligently selects a date from a calendar grid with automatic week/month navigation.
-   * Parses full date strings (YYYY-MM-DD, DD-MM-YYYY, DD/MM/YYYY, "Sep 16"), day numbers (16, "16"),
-   * or zero-based day column indices (0-6).
-   * Navigates calendar weeks forward or backward until the target month and target day are displayed,
-   * then clicks and selects that day button.
-   *
-   * @param {Locator | string} headerLocator
-   *        Required.
-   *        Locator pointing to the calendar header displaying current month and year.
-   * @param {Locator | string} dayButtonsLocator
-   *        Required.
-   *        Locator matching all individual day buttons in the active calendar grid.
-   * @param {Locator | string} nextButtonLocator
-   *        Required.
-   *        Button to advance the calendar view forward by one week/month.
-   * @param {Locator | string} prevButtonLocator
-   *        Required.
-   *        Button to advance the calendar view backward by one week/month.
-   * @param {string | number} date
-   *        Required.
-   *        The date to select. Can be an ISO date string, DD-MM-YYYY string, day number, or 0-6 index.
-   * @param {string} [month]
-   *        Optional.
-   *        Target month name or number if not embedded within the date string.
-   * @param {string} [logMessage]
-   *        Optional.
-   *        Step title for reporting.
-   * @returns {Promise<string>}
-   *          Trimmed inner text of the clicked day button.
-   * @throws {LocatorError}
-   *         Thrown if the date cannot be found in the calendar after all navigation steps.
-   */
-  protected async selectCalendarDateWithNavigation(
-    headerLocator: Locator | string,
-    dayButtonsLocator: Locator | string,
-    nextButtonLocator: Locator | string,
-    prevButtonLocator: Locator | string,
-    date: string | number,
-    month?: string,
-    logMessage?: string
-  ): Promise<string> {
-    const stepTitle = logMessage || `Selecting date "${date}" from calendar`;
-    return await test.step(stepTitle, async () => {
-      this.logStep(stepTitle);
-      try {
-        const header = this.resolveLocator(headerLocator);
-        const days = this.resolveLocator(dayButtonsLocator);
-        const nextBtn = this.resolveLocator(nextButtonLocator);
-        const prevBtn = this.resolveLocator(prevButtonLocator);
-
-        await days.nth(0).waitFor({ state: 'visible' });
-
-        // If a zero-based index is passed (0 to 6) without month or string format, select directly by index
-        if (typeof date === 'number' && date >= 0 && date <= 6 && !month) {
-          const targetDayBtn = days.nth(date);
-          await targetDayBtn.click();
-          return (await targetDayBtn.innerText()).trim();
-        }
-
-        const monthNames = [
-          'january', 'february', 'march', 'april', 'may', 'june',
-          'july', 'august', 'september', 'october', 'november', 'december'
-        ];
-        const monthShortNames = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
-
-        let targetMonth = month ? month.toString().trim().toLowerCase() : '';
-        const numM = parseInt(targetMonth, 10);
-        if (!isNaN(numM) && numM >= 1 && numM <= 12) {
-          targetMonth = monthNames[numM - 1];
-        }
-
-        let targetDay = '';
-        const rawDateStr = date.toString().trim();
-
-        // Check ISO format YYYY-MM-DD
-        const isoMatch = rawDateStr.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
-        if (isoMatch) {
-          const mIdx = parseInt(isoMatch[2], 10) - 1;
-          if (!targetMonth && mIdx >= 0 && mIdx < 12) {
-            targetMonth = monthNames[mIdx];
-          }
-          targetDay = parseInt(isoMatch[3], 10).toString();
-        } else {
-          // Check DD-MM-YYYY or DD/MM/YYYY
-          const ddmmyyyyMatch = rawDateStr.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
-          if (ddmmyyyyMatch) {
-            const mIdx = parseInt(ddmmyyyyMatch[2], 10) - 1;
-            if (!targetMonth && mIdx >= 0 && mIdx < 12) {
-              targetMonth = monthNames[mIdx];
-            }
-            targetDay = parseInt(ddmmyyyyMatch[1], 10).toString();
-          } else {
-            // Check month words
-            for (let i = 0; i < 12; i++) {
-              if (rawDateStr.toLowerCase().includes(monthNames[i]) || rawDateStr.toLowerCase().includes(monthShortNames[i])) {
-                if (!targetMonth) targetMonth = monthNames[i];
-                break;
-              }
-            }
-            const dayMatch = rawDateStr.match(/\b([1-9]|[12]\d|3[01])\b/);
-            targetDay = dayMatch ? parseInt(dayMatch[1], 10).toString() : rawDateStr;
-          }
-        }
-
-        // Check current week buttons first BEFORE doing month/week navigation
-        for (let i = 0; i < (await days.count()); i++) {
-          const btn = days.nth(i);
-          const btnText = (await btn.innerText()).trim();
-          const tokens = btnText.split(/\s+/);
-          const ariaLabel = (await btn.getAttribute('aria-label')) || '';
-
-          if (tokens.includes(targetDay) || btnText === targetDay || ariaLabel.includes(targetDay)) {
-            await btn.click();
-            return btnText;
-          }
-        }
-
-        // Navigate to target month if specified and target day was not on current screen
-        const targetMonthShort = targetMonth ? targetMonth.substring(0, 3) : '';
-        if (targetMonth) {
-          for (let i = 0; i < 8; i++) {
-            const currentRange = (await header.innerText().catch(() => '')).trim().toLowerCase();
-            if (currentRange.includes(targetMonth) || (targetMonthShort && currentRange.includes(targetMonthShort))) {
-              break;
-            }
-            if (await nextBtn.isEnabled().catch(() => false)) {
-              await nextBtn.click();
-            } else {
-              break;
-            }
-          }
-        }
-
-        // Search forward weeks using next week button
-        for (let step = 0; step < 8; step++) {
-          if (await nextBtn.isEnabled().catch(() => false)) {
-            await nextBtn.click();
-            const count = await days.count();
-            for (let i = 0; i < count; i++) {
-              const btn = days.nth(i);
-              const btnText = (await btn.innerText()).trim();
-              const tokens = btnText.split(/\s+/);
-              const ariaLabel = (await btn.getAttribute('aria-label')) || '';
-
-              if (tokens.includes(targetDay) || btnText === targetDay || ariaLabel.includes(targetDay)) {
-                await btn.click();
-                return btnText;
-              }
-            }
-          }
-        }
-
-        // Search backward weeks using previous week button
-        for (let step = 0; step < 8; step++) {
-          if (await prevBtn.isEnabled().catch(() => false)) {
-            await prevBtn.click();
-            const count = await days.count();
-            for (let i = 0; i < count; i++) {
-              const btn = days.nth(i);
-              const btnText = (await btn.innerText()).trim();
-              const tokens = btnText.split(/\s+/);
-              const ariaLabel = (await btn.getAttribute('aria-label')) || '';
-
-              if (tokens.includes(targetDay) || btnText === targetDay || ariaLabel.includes(targetDay)) {
-                await btn.click();
-                return btnText;
-              }
-            }
-          }
-        }
-
-        throw new LocatorError(`Date "${date}" (target day "${targetDay}") not found in calendar after navigation.`, stepTitle);
-      } catch (error: any) {
-        console.error(`❌ FAILED CALENDAR DATE SELECTION [${stepTitle}]: ${error.message}`);
-        throw mapPlaywrightError(error, stepTitle);
-      }
-    });
-  }
-
-  /**
-   * Internal helper waiting for a locator to transition into a specified visibility state ('visible' or 'hidden').
-   *
-   * @param {Locator | string} locator
-   *        Required.
-   *        The element locator or selector.
-   * @param {string} [state]
-   *        Optional.
-   *        Target state ('visible' or 'hidden').
-   * @returns {Promise<void>}
-   * @throws {FrameworkError}
-   */
   private async waitForLocatorState(
     locator: Locator | string,
     state?: string
@@ -1393,6 +1438,39 @@ export abstract class BasePage {
     } catch (error: any) {
       throw mapPlaywrightError(error, `waitForLocatorState(${state})`);
     }
+  }
+
+  /**
+   * Generic manual OTP watcher for live interactive runs: logs wait duration once via Logger
+   * and polls via `waitForCondition` until either `completionLocator` appears or the user
+   * finishes entering the 6-digit OTP into `otpInputLocator`.
+   */
+  protected async waitForManualOtpEntryOrAdvance(
+    otpInputLocator: Locator | string,
+    completionLocator: Locator | string | undefined,
+    phoneDisplay: string,
+    waitSeconds: number,
+    fallbackOtp?: string
+  ): Promise<string> {
+    logger.otpWait(waitSeconds, phoneDisplay);
+    const result = await this.waitForCondition<string>(
+      async () => {
+        if (completionLocator && (await this.isElementVisible(completionLocator))) {
+          return 'AUTO_ADVANCED';
+        }
+        const val = (await this.getElementInputValue(otpInputLocator)).trim();
+        return val.length >= 6 ? val : false;
+      },
+      waitSeconds * 1000,
+      500
+    );
+    if (result) return result;
+    if (fallbackOtp && fallbackOtp.trim().length >= 6) {
+      const clean = fallbackOtp.trim();
+      await this.enterValueForInputElement(otpInputLocator, clean, 'Entering provided OTP code');
+      return clean;
+    }
+    return '';
   }
 
   /**
@@ -1471,5 +1549,22 @@ export abstract class BasePage {
         }
       });
     });
+  }
+
+  /**
+   * Returns the current browser page URL cleanly for Page Object session checks.
+   */
+  protected getCurrentPageUrl(): string {
+    return this.page.url();
+  }
+
+  /**
+   * Saves browser context cookies, localStorage, and IndexedDB session state to disk cleanly.
+   */
+  protected async saveContextStorageState(filePath: string): Promise<void> {
+    await this.page
+      .context()
+      .storageState({ path: filePath, indexedDB: true } as any)
+      .catch(() => {});
   }
 }

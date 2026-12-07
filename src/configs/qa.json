@@ -1,6 +1,6 @@
 {
   "name": "qa",
-  "baseURL": "https://booking-form-website.vercel.app/",
-  "apiBaseURL": "https://15.252.112.35:3000",
-  "orchBaseURL": "https://15-252-112-35.sslip.io"
+  "baseURL": "https://awh-website-booking-form.vercel.app/",
+  "apiBaseURL": "http://15.252.112.35:3000",
+  "orchBaseURL": "http://13.205.179.0:3001"
 }

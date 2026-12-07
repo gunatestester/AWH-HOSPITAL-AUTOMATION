@@ -5,6 +5,7 @@
  */
 
 import { ApiClient } from './ApiClient';
+import { getEnvConfig } from '../../utils/env';
 import { logger } from '../../utils/logger';
 
 export interface AuthCredentials {
@@ -33,15 +34,27 @@ export class AuthHelper {
     credentials?: AuthCredentials
   ): Promise<string> {
     if (AuthHelper.accessToken) {
-      logger.info('Using cached access token.');
+      logger.subStep('🔐 [AUTH] Reusing cached authentication bearer token');
       return AuthHelper.accessToken;
     }
 
-    const host = baseURL || process.env.API_BASE_URL || 'http://13.205.179.0:3000';
-    const email = credentials?.email || process.env.API_EMAIL || 'ananta.sai@tekisho.ai';
-    const password = credentials?.password || process.env.API_PASSWORD || 'Admin@1234';
+    const staticBearer = process.env.API_BEARER_TOKEN ? process.env.API_BEARER_TOKEN.trim() : '';
+    if (staticBearer) {
+      AuthHelper.accessToken = staticBearer;
+      logger.subStep('🔐 [AUTH] Using configured API_BEARER_TOKEN from environment.');
+      return staticBearer;
+    }
 
-    logger.info('Authenticating against ' + host + '/auth/login as: ' + email);
+    const envCfg = getEnvConfig();
+    const host = baseURL ? baseURL : (process.env.API_BASE_URL ? process.env.API_BASE_URL : (envCfg.apiBaseURL ? envCfg.apiBaseURL : ''));
+    const email = credentials?.email ? credentials.email : (process.env.API_EMAIL ? process.env.API_EMAIL : '');
+    const password = credentials?.password ? credentials.password : (process.env.API_PASSWORD ? process.env.API_PASSWORD : '');
+
+    if (!host || !email || !password) {
+      throw new Error('BLOCKED (Env): Missing API_BASE_URL, API_EMAIL, or API_PASSWORD in .env/config for HMS authentication.');
+    }
+
+    logger.subStep(`🔐 [AUTH] Authenticating against HMS Core API as: ${email}`);
 
     try {
       const response = await request.post(host + '/auth/login', {
@@ -53,15 +66,15 @@ export class AuthHelper {
 
       if (body && body.access_token) {
         AuthHelper.accessToken = body.access_token;
-        AuthHelper.principal = body.principal || null;
-        logger.info('Authenticated successfully. User: ' + (body.principal?.username || email));
+        AuthHelper.principal = body.principal ?? null;
+        logger.subStep(`✅ [AUTH] Successfully authenticated! User: ${body.principal?.username ?? email} (Token Cached)`);
         return AuthHelper.accessToken;
       }
 
-      logger.warn('Login response did not contain access_token (status: ' + response.status() + ').');
+      logger.apiWarn(response.status(), host + '/auth/login', 'Login response did not contain access_token');
       return '';
     } catch (error) {
-      logger.error('Authentication request encountered an issue: ' + error);
+      logger.apiErr('POST', host + '/auth/login', error);
       return '';
     }
   }
@@ -76,7 +89,7 @@ export class AuthHelper {
   }
 
   public static getAuthHeaders(tokenOverride?: string): { [key: string]: string } {
-    const token = tokenOverride || AuthHelper.accessToken;
+    const token = tokenOverride ? tokenOverride : AuthHelper.accessToken;
     if (token) {
       return { Authorization: 'Bearer ' + token };
     }

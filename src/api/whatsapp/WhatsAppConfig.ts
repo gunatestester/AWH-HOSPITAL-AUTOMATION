@@ -5,6 +5,8 @@
  * for the AWH WhatsApp Module API test automation framework.
  */
 
+import { getWhatsAppConfig } from '../../utils/whatsappTestData';
+
 export interface WhatsAppCredentials {
   wabaId: string;
   phoneNumberId: string;
@@ -15,14 +17,21 @@ export interface WhatsAppCredentials {
   hmsBaseUrl: string;
 }
 
+const cfg = getWhatsAppConfig();
+const resolvedJwt = process.env.ORCH_AUTH_TOKEN
+  ? process.env.ORCH_AUTH_TOKEN
+  : (process.env.APP_JWT_TOKEN
+    ? process.env.APP_JWT_TOKEN
+    : (process.env.AUTH_TOKEN ? process.env.AUTH_TOKEN : (process.env.JWT_TOKEN ? process.env.JWT_TOKEN : '')));
+
 export const WHATSAPP_CREDENTIALS: WhatsAppCredentials = {
-  wabaId: process.env.WHATSAPP_WABA_ID || '1108368721750601',
-  phoneNumberId: process.env.WHATSAPP_PHONE_NUMBER_ID || '1418859474633101',
-  verifyToken: process.env.WHATSAPP_VERIFY_TOKEN || 'awhawh',
-  metaAccessToken: process.env.WHATSAPP_ACCESS_TOKEN || 'EAAeMVrUuEOkBSszRu6EA44FL1hdpa40PFibUvszQNMYEoJlZB7EZCdomEwgbzjpoWoXWE14p1U5AnGys5jLBRJFKZAuHeV8ZBaEqk1IVCIb7U8ZBcZAZBuAVX24z5au33dM3CPt5n2aabZBZAIg2qq0s5cdjUxn8q3RPzLYe7d1uldvsmNlDsWIYistBSaI4aUgZDZD',
-  appJwtToken: process.env.ORCH_AUTH_TOKEN || process.env.APP_JWT_TOKEN || process.env.AUTH_TOKEN || process.env.JWT_TOKEN || '',
-  orchBaseUrl: process.env.ORCH_BASE_URL || 'http://13.205.179.0:3001',
-  hmsBaseUrl: process.env.API_BASE_URL || 'http://13.205.179.0:3000',
+  wabaId: cfg.wabaId,
+  phoneNumberId: cfg.phoneNumberId,
+  verifyToken: cfg.verifyToken,
+  metaAccessToken: cfg.metaAccessToken,
+  appJwtToken: resolvedJwt,
+  orchBaseUrl: cfg.orchBaseUrl,
+  hmsBaseUrl: cfg.hmsBaseUrl,
 };
 
 export const PROTECTED_TEMPLATES = [

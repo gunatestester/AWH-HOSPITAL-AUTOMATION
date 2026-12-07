@@ -54,6 +54,17 @@ export const EnvConfigSchema = z.object({
   apiBaseURL: z.string().url().optional(),   // HMS Core API (port 3000)
   orchBaseURL: z.string().url().optional(),  // AWH AI Platform API (port 3001)
   build: z.string().optional(),
+  windowSize: z.enum(['full', 'medium', 'small']).default('full'),
+  manualOtpWaitSeconds: z.number().int().positive().default(40),
+  whatsappQrWaitSeconds: z.number().int().positive().default(90),
+  freeServiceWindow: z
+    .object({
+      enabled: z.boolean().default(true),
+      days: z.array(z.string()).default([]),
+      startTime: z.string().optional(),
+      endTime: z.string().optional(),
+    })
+    .optional(),
 });
 
 /**
@@ -103,6 +114,26 @@ export function getEnvConfig(): EnvConfig {
     const raw = fs.readFileSync(file, 'utf8');
     const parsedJson = JSON.parse(raw);
     
+    // Allow .env overrides for dynamic CI or custom deployments
+    if (process.env.BASE_URL) {
+      parsedJson.baseURL = process.env.BASE_URL;
+    }
+    if (process.env.API_BASE_URL) {
+      parsedJson.apiBaseURL = process.env.API_BASE_URL;
+    }
+    if (process.env.ORCH_BASE_URL) {
+      parsedJson.orchBaseURL = process.env.ORCH_BASE_URL;
+    }
+    if (process.env.WINDOW_SIZE) {
+      parsedJson.windowSize = process.env.WINDOW_SIZE.toLowerCase();
+    }
+    if (process.env.MANUAL_OTP_WAIT_SECONDS) {
+      parsedJson.manualOtpWaitSeconds = Number(process.env.MANUAL_OTP_WAIT_SECONDS);
+    }
+    if (process.env.WHATSAPP_QR_WAIT_SECONDS) {
+      parsedJson.whatsappQrWaitSeconds = Number(process.env.WHATSAPP_QR_WAIT_SECONDS);
+    }
+
     // Zod validation throws if the schema is invalid
     const config = EnvConfigSchema.parse(parsedJson);
     
@@ -113,4 +144,14 @@ export function getEnvConfig(): EnvConfig {
     }
     throw new JsonParseError(`Failed to parse environment config ${file}: ${error.message}`, 'getEnvConfig');
   }
+}
+
+/**
+ * Resolves the Playwright browser viewport from active environment configuration.
+ */
+export function getConfiguredViewport(): { width: number; height: number } | null {
+  const { windowSize } = getEnvConfig();
+  if (windowSize === 'small') return { width: 1024, height: 768 };
+  if (windowSize === 'medium') return { width: 1280, height: 720 };
+  return null;
 }
